@@ -485,6 +485,7 @@ type VhdxMergeTest_Test () =
         let dstr = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x100000UL Blocksize.BS_512 false
         let mstr = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x100000UL Blocksize.BS_512 true
         dstr.BAT.Payloads.[0] <- { dstr.BAT.Payloads.[0] with State = dstate }
+        mstr.BAT.Payloads.[0] <- { mstr.BAT.Payloads.[0] with State = BatEntryStatePB.PayloadPartiallyPresent }
         if copySector then
             Array.fill mstr.BAT.SectorBitmap.[0].Bitmap 0 mstr.BAT.SectorBitmap.[0].Bitmap.Length 0uy
         else
@@ -509,12 +510,38 @@ type VhdxMergeTest_Test () =
             Assert.StrictEqual( blkcnt_me.ofUInt64 UInt64.MaxValue, start )
             Assert.All( mstr.BAT.SectorBitmap.[0].Bitmap, fun value -> Assert.Equal( 0xFFuy, value ) )
 
-    // Terminate processing once the copy range buffer is exhausted, and return the next unprocessed LBA.
-    [<Fact>]
-    member _.UpdateBATForDeleteRoot_003 () =
+    static member m_UpdateBATForDeleteRoot_003_data : obj[][] = [|
+        [| BatEntryStatePB.PayloadZero; |];
+        [| BatEntryStatePB.PayloadFullyPresent; |];
+    |]
+
+    // If the child payload is already used, the process terminates without taking any action.
+    [<Theory>]
+    [<MemberData( "m_UpdateBATForDeleteRoot_003_data" )>]
+    member _.UpdateBATForDeleteRoot_003 ( mstate : BatEntryStatePB ) =
         let dstr = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x100000UL Blocksize.BS_512 false
         let mstr = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x100000UL Blocksize.BS_512 true
         dstr.BAT.Payloads.[0] <- { dstr.BAT.Payloads.[0] with State = BatEntryStatePB.PayloadFullyPresent }
+        mstr.BAT.Payloads.[0] <- { mstr.BAT.Payloads.[0] with State = mstate }
+
+        let updateLbaBuf = [| struct( blkcnt_me.ofUInt64 123UL, blkcnt_me.ofUInt32 456u ) |]
+        let required, updated, nextLba =
+            VhdxMerge.UpdateBATForDeleteRoot dstr mstr mstr.LastFileSize_AtLoaded blkcnt_me.zero64 updateLbaBuf
+
+        Assert.StrictEqual( mstr.LastFileSize_AtLoaded, required )
+        Assert.Empty updated
+        Assert.StrictEqual( blkcnt_me.ofUInt64 2048UL, nextLba )
+        let struct( start, count ) = updateLbaBuf.[0]
+        Assert.StrictEqual( blkcnt_me.ofUInt64 UInt64.MaxValue, start )
+        Assert.StrictEqual( blkcnt_me.ofUInt32 UInt32.MaxValue, count )
+
+    // Terminate processing once the copy range buffer is exhausted, and return the next unprocessed LBA.
+    [<Fact>]
+    member _.UpdateBATForDeleteRoot_004 () =
+        let dstr = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x100000UL Blocksize.BS_512 false
+        let mstr = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x100000UL Blocksize.BS_512 true
+        dstr.BAT.Payloads.[0] <- { dstr.BAT.Payloads.[0] with State = BatEntryStatePB.PayloadFullyPresent }
+        mstr.BAT.Payloads.[0] <- { mstr.BAT.Payloads.[0] with State = BatEntryStatePB.PayloadPartiallyPresent }
         mstr.BAT.SectorBitmap.[0].Bitmap.[0] <- 0x02uy
 
         let updateLbaBuf = Array.zeroCreate<struct( BLKCNT64_T * BLKCNT32_T )> 1
@@ -530,10 +557,11 @@ type VhdxMergeTest_Test () =
 
     // When the copy range is fragmented by used sectors
     [<Fact>]
-    member _.UpdateBATForDeleteRoot_004 () =
+    member _.UpdateBATForDeleteRoot_005 () =
         let dstr = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x100000UL Blocksize.BS_512 false
         let mstr = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x100000UL Blocksize.BS_512 true
         dstr.BAT.Payloads.[0] <- { dstr.BAT.Payloads.[0] with State = BatEntryStatePB.PayloadZero }
+        mstr.BAT.Payloads.[0] <- { mstr.BAT.Payloads.[0] with State = BatEntryStatePB.PayloadPartiallyPresent }
         mstr.BAT.SectorBitmap.[0].Bitmap.[0] <- 0x02uy
 
         let updateLbaBuf = Array.zeroCreate<struct( BLKCNT64_T * BLKCNT32_T )> 2
@@ -548,13 +576,21 @@ type VhdxMergeTest_Test () =
         Assert.StrictEqual( blkcnt_me.ofUInt32 2046u, count2 )
         Assert.StrictEqual( blkcnt_me.ofUInt64 2048UL, nextLba )
 
+
+    static member m_UpdateBATForDeleteRoot_006_data : obj[][] = [|
+        [| BatEntryStatePB.PayloadNotPresent; |];
+        [| BatEntryStatePB.PayloadUndefined; |];
+        [| BatEntryStatePB.PayloadUnapped; |];
+    |]
+
     // Case where the child payload is unassigned
-    [<Fact>]
-    member _.UpdateBATForDeleteRoot_005 () =
+    [<Theory>]
+    [<MemberData( "m_UpdateBATForDeleteRoot_006_data" )>]
+    member _.UpdateBATForDeleteRoot_006 ( state : BatEntryStatePB ) =
         let dstr = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x100000UL Blocksize.BS_512 false
         let mstr = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x100000UL Blocksize.BS_512 true
         dstr.BAT.Payloads.[0] <- { dstr.BAT.Payloads.[0] with State = BatEntryStatePB.PayloadFullyPresent }
-        mstr.BAT.Payloads.[0] <- { mstr.BAT.Payloads.[0] with State = BatEntryStatePB.PayloadNotPresent }
+        mstr.BAT.Payloads.[0] <- { mstr.BAT.Payloads.[0] with State = state }
 
         let updateLbaBuf = Array.zeroCreate<struct( BLKCNT64_T * BLKCNT32_T )> 1
         let required, updated, nextLba =
@@ -567,10 +603,11 @@ type VhdxMergeTest_Test () =
 
     // Cases where a sector bitmap is not allocated
     [<Fact>]
-    member _.UpdateBATForDeleteRoot_006 () =
+    member _.UpdateBATForDeleteRoot_007 () =
         let dstr = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x100000UL Blocksize.BS_512 false
         let mstr = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x100000UL Blocksize.BS_512 true
         dstr.BAT.Payloads.[0] <- { dstr.BAT.Payloads.[0] with State = BatEntryStatePB.PayloadFullyPresent }
+        mstr.BAT.Payloads.[0] <- { mstr.BAT.Payloads.[0] with State = BatEntryStatePB.PayloadPartiallyPresent }
         mstr.BAT.SectorBitmap.[0] <- { mstr.BAT.SectorBitmap.[0] with Bitmap = Array.empty }
 
         let updateLbaBuf = Array.zeroCreate<struct( BLKCNT64_T * BLKCNT32_T )> 1
@@ -582,10 +619,11 @@ type VhdxMergeTest_Test () =
 
     // Cases that begin at the boundary of a parent payload
     [<Fact>]
-    member _.UpdateBATForDeleteRoot_007 () =
+    member _.UpdateBATForDeleteRoot_008 () =
         let dstr = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x200000UL Blocksize.BS_512 false
         let mstr = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x200000UL Blocksize.BS_512 true
         dstr.BAT.Payloads.[1] <- { dstr.BAT.Payloads.[1] with State = BatEntryStatePB.PayloadPartiallyPresent }
+        mstr.BAT.Payloads.[1] <- { mstr.BAT.Payloads.[1] with State = BatEntryStatePB.PayloadPartiallyPresent }
 
         let updateLbaBuf = Array.zeroCreate<struct( BLKCNT64_T * BLKCNT32_T )> 1
         let required, updated, nextLba =
@@ -606,12 +644,16 @@ type VhdxMergeTest_Test () =
     // Cases where parent and child payload sizes differ.
     [<Theory>]
     [<MemberData( "m_UpdateBATForDeleteRoot_008_data" )>]
-    member _.UpdateBATForDeleteRoot_008 ( parentPbSize : uint32 ) ( childPbSize : uint32 ) ( firstRangeCount : uint64 ) ( secondRangeCount : uint64 ) =
+    member _.UpdateBATForDeleteRoot_009 ( parentPbSize : uint32 ) ( childPbSize : uint32 ) ( firstRangeCount : uint64 ) ( secondRangeCount : uint64 ) =
         let dstr = VhdxTestFunc.GenStructures 0x100000u parentPbSize 0xC00000UL Blocksize.BS_512 false
         let mstr = VhdxTestFunc.GenStructures 0x100000u childPbSize 0xC00000UL Blocksize.BS_512 true
-        dstr.BAT.Payloads.[0] <- { dstr.BAT.Payloads.[0] with State = BatEntryStatePB.PayloadFullyPresent }
-        dstr.BAT.Payloads.[1] <- { dstr.BAT.Payloads.[1] with State = BatEntryStatePB.PayloadFullyPresent }
-        Array.fill mstr.BAT.SectorBitmap.[0].Bitmap 0 mstr.BAT.SectorBitmap.[0].Bitmap.Length 0uy
+        Array.iteri( fun idx itr ->
+            dstr.BAT.Payloads.[idx] <- { itr with State = BatEntryStatePB.PayloadFullyPresent }
+        ) dstr.BAT.Payloads
+        Array.iteri( fun idx itr ->
+            mstr.BAT.Payloads.[idx] <- { itr with State = BatEntryStatePB.PayloadPartiallyPresent }
+        ) mstr.BAT.Payloads
+        Array.iter( fun itr -> Array.fill itr.Bitmap 0 itr.Bitmap.Length 0uy ) mstr.BAT.SectorBitmap
 
         let updateLbaBuf = Array.zeroCreate<struct( BLKCNT64_T * BLKCNT32_T )> 2
         let required, updated, nextLba =
@@ -630,12 +672,16 @@ type VhdxMergeTest_Test () =
 
     // Cases where the copy range is fragmented due to unallocated payloads in the parent.
     [<Fact>]
-    member _.UpdateBATForDeleteRoot_009 () =
+    member _.UpdateBATForDeleteRoot_010 () =
         let dstr = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x300000UL Blocksize.BS_512 false
         let mstr = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x300000UL Blocksize.BS_512 true
         dstr.BAT.Payloads.[0] <- { dstr.BAT.Payloads.[0] with State = BatEntryStatePB.PayloadFullyPresent }
         dstr.BAT.Payloads.[1] <- { dstr.BAT.Payloads.[1] with State = BatEntryStatePB.PayloadNotPresent }
         dstr.BAT.Payloads.[2] <- { dstr.BAT.Payloads.[2] with State = BatEntryStatePB.PayloadFullyPresent }
+        Array.iteri( fun idx itr ->
+            mstr.BAT.Payloads.[idx] <- { itr with State = BatEntryStatePB.PayloadPartiallyPresent }
+        ) mstr.BAT.Payloads
+        Array.iter( fun itr -> Array.fill itr.Bitmap 0 itr.Bitmap.Length 0uy ) mstr.BAT.SectorBitmap
 
         let updateLbaBuf = Array.zeroCreate<struct( BLKCNT64_T * BLKCNT32_T )> 2
         let required, updated, nextLba =
@@ -653,11 +699,15 @@ type VhdxMergeTest_Test () =
 
     // Cases where the end of a virtual disk does not align with a payload boundary
     [<Fact>]
-    member _.UpdateBATForDeleteRoot_010 () =
+    member _.UpdateBATForDeleteRoot_011 () =
         let dstr = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x180000UL Blocksize.BS_512 false
         let mstr = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x180000UL Blocksize.BS_512 true
         dstr.BAT.Payloads.[0] <- { dstr.BAT.Payloads.[0] with State = BatEntryStatePB.PayloadFullyPresent }
         dstr.BAT.Payloads.[1] <- { dstr.BAT.Payloads.[1] with State = BatEntryStatePB.PayloadFullyPresent }
+        Array.iteri( fun idx itr ->
+            mstr.BAT.Payloads.[idx] <- { itr with State = BatEntryStatePB.PayloadPartiallyPresent }
+        ) mstr.BAT.Payloads
+        Array.iter( fun itr -> Array.fill itr.Bitmap 0 itr.Bitmap.Length 0uy ) mstr.BAT.SectorBitmap
 
         let updateLbaBuf = Array.zeroCreate<struct( BLKCNT64_T * BLKCNT32_T )> 2
         let required, updated, nextLba =
@@ -675,7 +725,7 @@ type VhdxMergeTest_Test () =
 
     // Cases in which a child file's size is expanded
     [<Fact>]
-    member _.UpdateBATForDeleteRoot_011 () =
+    member _.UpdateBATForDeleteRoot_012 () =
         let dstr = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x100000UL Blocksize.BS_512 false
         let mstr = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x100000UL Blocksize.BS_512 true
         dstr.BAT.Payloads.[0] <- { dstr.BAT.Payloads.[0] with State = BatEntryStatePB.PayloadFullyPresent }
@@ -697,10 +747,11 @@ type VhdxMergeTest_Test () =
 
     // Ensure that the copy range is split at both the bit boundaries and the byte boundaries of the sector bitmap.
     [<Fact>]
-    member _.UpdateBATForDeleteRoot_012 () =
+    member _.UpdateBATForDeleteRoot_013 () =
         let dstr = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x100000UL Blocksize.BS_512 false
         let mstr = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x100000UL Blocksize.BS_512 true
         dstr.BAT.Payloads.[0] <- { dstr.BAT.Payloads.[0] with State = BatEntryStatePB.PayloadFullyPresent }
+        mstr.BAT.Payloads.[0] <- { mstr.BAT.Payloads.[0] with State = BatEntryStatePB.PayloadPartiallyPresent }
         mstr.BAT.SectorBitmap.[0].Bitmap.[0] <- 0x01uy
         mstr.BAT.SectorBitmap.[0].Bitmap.[1] <- 0x01uy
 
@@ -721,10 +772,11 @@ type VhdxMergeTest_Test () =
     // Verify that, when starting from the final valid LBA,
     // only one sector is processed and the position immediately following the end of the disk is returned.
     [<Fact>]
-    member _.UpdateBATForDeleteRoot_013 () =
+    member _.UpdateBATForDeleteRoot_014 () =
         let dstr = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x100000UL Blocksize.BS_512 false
         let mstr = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x100000UL Blocksize.BS_512 true
         dstr.BAT.Payloads.[0] <- { dstr.BAT.Payloads.[0] with State = BatEntryStatePB.PayloadFullyPresent }
+        mstr.BAT.Payloads.[0] <- { mstr.BAT.Payloads.[0] with State = BatEntryStatePB.PayloadPartiallyPresent }
 
         let updateLbaBuf = Array.zeroCreate<struct( BLKCNT64_T * BLKCNT32_T )> 1
         let required, updated, nextLba =
@@ -923,6 +975,7 @@ type VhdxMergeTest_Test () =
             let! cstr2 = VhdxReader.ReadVhdx cfa
             Assert.NotEmpty cstr2.Log
             let oldSequenceNumber = cstr2.LoadedVarHeader.SequenceNumber
+            Assert.StrictEqual( BatEntryStatePB.PayloadNotPresent, cstr2.BAT.Payloads.[0].State )
 
             // inject unprocessed log to parent VHDX file.
             let! pstr = VhdxReader.ReadVhdx pfa
@@ -945,10 +998,93 @@ type VhdxMergeTest_Test () =
                 Assert.Empty cstr3.VDI.ParentLocator
                 Assert.True( cstr3.LoadedVarHeader.SequenceNumber >= oldSequenceNumber + 2UL )
 
-                let resultData = Array.zeroCreate<byte> 0x100000
+                let resultData = Array.init 0x100000 ( fun i -> i |> byte )
                 do! cfa.ReadArray cstr3.BAT.Payloads.[0].FileOffset resultData
                 let rndData = File.ReadAllBytes rndFileName
                 Assert.True(( resultData = rndData ))
             finally
                 GlbFunc.DeleteFile rndFileName
+        } )
+
+    static member m_DeleteRoot_003_data : obj[][] = [|
+        [| BatEntryStatePB.PayloadNotPresent;       false; BatEntryStatePB.PayloadNotPresent;       false; 0; |];
+        [| BatEntryStatePB.PayloadNotPresent;       false; BatEntryStatePB.PayloadFullyPresent;     false; 0; |];
+        [| BatEntryStatePB.PayloadUndefined;        false; BatEntryStatePB.PayloadNotPresent;       false; 0; |];
+        [| BatEntryStatePB.PayloadUndefined;        false; BatEntryStatePB.PayloadFullyPresent;     false; 0; |];
+        [| BatEntryStatePB.PayloadUnapped;          false; BatEntryStatePB.PayloadNotPresent;       false; 0; |];
+        [| BatEntryStatePB.PayloadUnapped;          false; BatEntryStatePB.PayloadFullyPresent;     false; 0; |];
+        [| BatEntryStatePB.PayloadZero;             false; BatEntryStatePB.PayloadNotPresent;       false; 2; |];
+        [| BatEntryStatePB.PayloadZero;             false; BatEntryStatePB.PayloadUndefined;        false; 2; |];
+        [| BatEntryStatePB.PayloadZero;             false; BatEntryStatePB.PayloadUnapped;          false; 2; |];
+        [| BatEntryStatePB.PayloadZero;             false; BatEntryStatePB.PayloadZero;             false; 0; |];
+        [| BatEntryStatePB.PayloadZero;             false; BatEntryStatePB.PayloadPartiallyPresent; false; 2; |];
+        [| BatEntryStatePB.PayloadZero;             false; BatEntryStatePB.PayloadPartiallyPresent; true;  0; |];
+        [| BatEntryStatePB.PayloadZero;             false; BatEntryStatePB.PayloadFullyPresent;     false; 0; |];
+        [| BatEntryStatePB.PayloadFullyPresent;     false; BatEntryStatePB.PayloadNotPresent;       false; 1; |];
+        [| BatEntryStatePB.PayloadFullyPresent;     false; BatEntryStatePB.PayloadUndefined;        false; 1; |];
+        [| BatEntryStatePB.PayloadFullyPresent;     false; BatEntryStatePB.PayloadUnapped;          false; 1; |];
+        [| BatEntryStatePB.PayloadFullyPresent;     false; BatEntryStatePB.PayloadZero;             false; 0; |];
+        [| BatEntryStatePB.PayloadFullyPresent;     false; BatEntryStatePB.PayloadPartiallyPresent; false; 1; |];
+        [| BatEntryStatePB.PayloadFullyPresent;     false; BatEntryStatePB.PayloadPartiallyPresent; true;  0; |];
+        [| BatEntryStatePB.PayloadFullyPresent;     false; BatEntryStatePB.PayloadFullyPresent;     false; 0; |];
+    |]
+
+    [<Theory>]
+    [<MemberData( "m_DeleteRoot_003_data" )>]
+    member _.DeleteRoot_003 ( rootState : BatEntryStatePB ) ( pused : bool ) ( childState : BatEntryStatePB ) ( cused : bool ) ( expr : int ) =
+        VhdxTestFunc.CreateDifferencingVHDXFileAndTest 0x100000UL Blocksize.BS_512 0x100000u 0x100000u ( fun pfa cfa -> task {
+            let pRndFileName = Path.GetTempFileName()
+            let cRndFileName = Path.GetTempFileName()
+            try
+                GlbFunc.CreateRandomFile pRndFileName 0x100000L
+                do! VhdxWriter.Write pfa pRndFileName blkcnt_me.zero64
+
+                GlbFunc.CreateRandomFile cRndFileName 0x100000L
+                do! VhdxWriter.Write cfa cRndFileName blkcnt_me.zero64
+
+                let! pstr = VhdxReader.ReadVhdx pfa
+                let! cstr = VhdxReader.ReadVhdx cfa
+
+                pstr.BAT.Payloads.[0] <- { pstr.BAT.Payloads.[0] with State = rootState }
+                if rootState = BatEntryStatePB.PayloadPartiallyPresent then
+                    // Since a root node is always either a fixed VHDX file or a differencing VHDX file,
+                    // it is inherently impossible for a payload block to have a status of `PayloadPartiallyPresent`.
+                    let bv1 = if pused then 0xFFuy else 0x00uy
+                    pstr.BAT.SectorBitmap.[0] <- {
+                        pstr.BAT.SectorBitmap.[0] with
+                            SBState = BatEntryStateSB.SectorBitmapPresent;
+                            Bitmap = Array.zeroCreate<byte> 0x100000
+                    }
+                    Array.fill pstr.BAT.SectorBitmap.[0].Bitmap 0 256 bv1
+                cstr.BAT.Payloads.[0] <- { cstr.BAT.Payloads.[0] with State = childState }
+                let bv2 =
+                    match childState with
+                    | BatEntryStatePB.PayloadNotPresent
+                    | BatEntryStatePB.PayloadUndefined
+                    | BatEntryStatePB.PayloadUnapped ->
+                        0uy
+                    | BatEntryStatePB.PayloadZero
+                    | BatEntryStatePB.PayloadFullyPresent ->
+                        0xFFuy
+                    | BatEntryStatePB.PayloadPartiallyPresent ->
+                        if cused then 0xFFuy else 0x00uy
+                Array.fill cstr.BAT.SectorBitmap.[0].Bitmap 0 256 bv2
+
+                do! VhdxMerge.DeleteRoot [| ( pfa, pstr ); ( cfa, cstr ) |]
+
+                let resultData = Array.zeroCreate<byte> 0x100000
+                do! cfa.ReadArray cstr.BAT.Payloads.[0].FileOffset resultData
+                let rndData =
+                    match expr with
+                    | 0 ->  // The child data is not updated.
+                        File.ReadAllBytes cRndFileName
+                    | 1 ->  // The parent's data is written into the child.
+                        File.ReadAllBytes pRndFileName
+                    | _ ->  // zero-cleared
+                        Array.zeroCreate<byte> 0x100000
+                Assert.True(( resultData = rndData ))
+
+            finally
+                GlbFunc.DeleteFile pRndFileName
+                GlbFunc.DeleteFile cRndFileName
         } )

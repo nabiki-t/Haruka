@@ -265,33 +265,62 @@ type VhdxMerge() =
                             // If a range spans across payload blocks, it is not treated as a contiguous region.
                             struct( lba2, ( ubufcnt2 + 1 ), gfs2 )
                         else
-                            let nextGFS2 = VhdxWriter.UpdatePBForAllocate mstr lba2 enumFreeList gfs2 updatedPB4K
-                            let struct( sbIdx, bytePos, bitPos ) = VhdxCommons.LBAtoSectorBitmapIndex lba2 mstr
-                            let sbEntry = mstr.BAT.SectorBitmap.[ int32 sbIdx ].Bitmap
-                            if Array.isEmpty sbEntry then
-                                raise <| VhdxMediaException( "Sector bitmap is not allocated." )
-                            let bitValue = ( sbEntry.[ int32 bytePos ] >>> ( int32 bitPos ) ) &&& 1uy
-
-                            if bitValue = 0uy then
-                                // The value needs to be copied to this LBA.
+                            let struct( cpdidx, _ ) = VhdxCommons.LBAtoPayloadBlockIndex lba2 mstr
+                            match mstr.BAT.Payloads.[ int cpdidx ].State with 
+                            | PayloadNotPresent
+                            | PayloadUndefined
+                            | PayloadUnapped ->
+                                // Allocate a payload and copy the parent's data to the child.
+                                let nextGFS2 = VhdxWriter.UpdatePBForAllocate mstr lba2 enumFreeList gfs2 updatedPB4K
                                 let struct( a, b ) = updateLbaBuf.[ ubufcnt2 ]
                                 if a = blkcnt_me.ofUInt64 UInt64.MaxValue then
                                     updateLbaBuf.[ ubufcnt2 ] <- struct( lba2, blkcnt_me.one32 )
                                 else
                                     updateLbaBuf.[ ubufcnt2 ] <- struct( a, blkcnt_me.Incr b )
 
-                                // Although the sector bitmap will be discarded later,
-                                // it must be marked as "used" here to facilitate the process of zero-clearing unused areas.
-                                // There is no need to output the sector bitmap updates to the file.
+                                let struct( sbIdx, bytePos, bitPos ) = VhdxCommons.LBAtoSectorBitmapIndex lba2 mstr
+                                let sbEntry = mstr.BAT.SectorBitmap.[ int32 sbIdx ].Bitmap
                                 sbEntry.[ int32 bytePos ] <- sbEntry.[ int32 bytePos ] ||| ( 1uy <<< ( int32 bitPos ) )
 
                                 loop2 ( blkcnt_me.Incr lba2 ) ubufcnt2 nextGFS2
-                            else
+
+                            | PayloadZero
+                            | PayloadFullyPresent ->
+                                // Since the child region is in use, there is no need to copy the parent's data.
                                 let struct( a, _ ) = updateLbaBuf.[ ubufcnt2 ]
                                 if a = blkcnt_me.ofUInt64 UInt64.MaxValue then
-                                    loop2 ( blkcnt_me.Incr lba2 ) ubufcnt2 nextGFS2
+                                    loop2 ( blkcnt_me.Incr lba2 ) ubufcnt2 gfs2
                                 else
-                                    loop2 ( blkcnt_me.Incr lba2 ) ( ubufcnt2 + 1 ) nextGFS2
+                                    loop2 ( blkcnt_me.Incr lba2 ) ( ubufcnt2 + 1 ) gfs2
+
+                            | PayloadPartiallyPresent ->
+
+                                let struct( sbIdx, bytePos, bitPos ) = VhdxCommons.LBAtoSectorBitmapIndex lba2 mstr
+                                let sbEntry = mstr.BAT.SectorBitmap.[ int32 sbIdx ].Bitmap
+                                if Array.isEmpty sbEntry then
+                                    raise <| VhdxMediaException( "Sector bitmap is not allocated." )
+                                let bitValue = ( sbEntry.[ int32 bytePos ] >>> ( int32 bitPos ) ) &&& 1uy
+
+                                if bitValue = 0uy then
+                                    // The value needs to be copied to this LBA.
+                                    let struct( a, b ) = updateLbaBuf.[ ubufcnt2 ]
+                                    if a = blkcnt_me.ofUInt64 UInt64.MaxValue then
+                                        updateLbaBuf.[ ubufcnt2 ] <- struct( lba2, blkcnt_me.one32 )
+                                    else
+                                        updateLbaBuf.[ ubufcnt2 ] <- struct( a, blkcnt_me.Incr b )
+
+                                    // Although the sector bitmap will be discarded later,
+                                    // it must be marked as "used" here to facilitate the process of zero-clearing unused areas.
+                                    // There is no need to output the sector bitmap updates to the file.
+                                    sbEntry.[ int32 bytePos ] <- sbEntry.[ int32 bytePos ] ||| ( 1uy <<< ( int32 bitPos ) )
+
+                                    loop2 ( blkcnt_me.Incr lba2 ) ubufcnt2 gfs2
+                                else
+                                    let struct( a, _ ) = updateLbaBuf.[ ubufcnt2 ]
+                                    if a = blkcnt_me.ofUInt64 UInt64.MaxValue then
+                                        loop2 ( blkcnt_me.Incr lba2 ) ubufcnt2 gfs2
+                                    else
+                                        loop2 ( blkcnt_me.Incr lba2 ) ( ubufcnt2 + 1 ) gfs2
 
                     loop2 lba1 ubufcnt1 gfs1
                     |> loop1
