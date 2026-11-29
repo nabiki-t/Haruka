@@ -1006,6 +1006,48 @@ type VhdxMergeTest_Test () =
                 GlbFunc.DeleteFile rndFileName
         } )
 
+    [<Fact>]
+    member _.DeleteRoot_002 () =
+        VhdxTestFunc.CreateDifferencingVHDXFileAndTest 0x500000UL Blocksize.BS_512 0x100000u 0x100000u ( fun pfa cfa -> task {
+            let pRndFileName = Path.GetTempFileName()
+            let cRndFileName = Path.GetTempFileName()
+            try
+                GlbFunc.CreateRandomFile pRndFileName 0x500000L
+                do! VhdxWriter.Write pfa pRndFileName blkcnt_me.zero64
+
+                GlbFunc.CreateRandomFile cRndFileName 0x500000L
+                do! VhdxWriter.Write cfa cRndFileName blkcnt_me.zero64
+
+                let! pstr = VhdxReader.ReadVhdx pfa
+                let! cstr = VhdxReader.ReadVhdx cfa
+
+                Array.iteri ( fun idx itr ->
+                    cstr.BAT.Payloads.[idx] <- { itr with State = BatEntryStatePB.PayloadPartiallyPresent }
+                ) cstr.BAT.Payloads
+                Array.fill cstr.BAT.SectorBitmap.[0].Bitmap 0 1280 0xAAuy
+
+                do! VhdxMerge.DeleteRoot [| ( pfa, pstr ); ( cfa, cstr ) |]
+
+                let resultData = Array.zeroCreate<byte> 0x500000
+                do! cfa.ReadArray cstr.BAT.Payloads.[0].FileOffset resultData
+                let pRndData = File.ReadAllBytes pRndFileName
+                let cRndData = File.ReadAllBytes cRndFileName
+
+                for i = 0 to 10239 do
+                    let v =
+                        if i % 2 = 0 then
+                            pRndData
+                        else
+                            cRndData
+                    for j = 0 to 511 do
+                        let idx = i * 512 + j
+                        Assert.StrictEqual( v.[idx], resultData.[idx] )
+
+            finally
+                GlbFunc.DeleteFile pRndFileName
+                GlbFunc.DeleteFile cRndFileName
+        } )
+
     static member m_DeleteRoot_003_data : obj[][] = [|
         [| BatEntryStatePB.PayloadNotPresent;       false; BatEntryStatePB.PayloadNotPresent;       false; 0; |];
         [| BatEntryStatePB.PayloadNotPresent;       false; BatEntryStatePB.PayloadFullyPresent;     false; 0; |];
@@ -1027,6 +1069,25 @@ type VhdxMergeTest_Test () =
         [| BatEntryStatePB.PayloadFullyPresent;     false; BatEntryStatePB.PayloadPartiallyPresent; false; 1; |];
         [| BatEntryStatePB.PayloadFullyPresent;     false; BatEntryStatePB.PayloadPartiallyPresent; true;  0; |];
         [| BatEntryStatePB.PayloadFullyPresent;     false; BatEntryStatePB.PayloadFullyPresent;     false; 0; |];
+
+        // A root node cannot be a differential VHDX file.
+        // Therefore, it is impossible for the payload to be "Partially Present."
+        // If such data exists, it is simply treated as having already been used.
+        // Consequently, redundant copies of some data are created.
+        [| BatEntryStatePB.PayloadPartiallyPresent; false; BatEntryStatePB.PayloadNotPresent;       false; 1; |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; false; BatEntryStatePB.PayloadUndefined;        false; 1; |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; false; BatEntryStatePB.PayloadUnapped;          false; 1; |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; false; BatEntryStatePB.PayloadZero;             false; 0; |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; false; BatEntryStatePB.PayloadPartiallyPresent; false; 1; |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; false; BatEntryStatePB.PayloadPartiallyPresent; true;  0; |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; false; BatEntryStatePB.PayloadFullyPresent;     false; 0; |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; true;  BatEntryStatePB.PayloadNotPresent;       false; 1; |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; true;  BatEntryStatePB.PayloadUndefined;        false; 1; |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; true;  BatEntryStatePB.PayloadUnapped;          false; 1; |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; true;  BatEntryStatePB.PayloadZero;             false; 0; |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; true;  BatEntryStatePB.PayloadPartiallyPresent; false; 1; |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; true;  BatEntryStatePB.PayloadPartiallyPresent; true;  0; |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; true;  BatEntryStatePB.PayloadFullyPresent;     false; 0; |];
     |]
 
     [<Theory>]

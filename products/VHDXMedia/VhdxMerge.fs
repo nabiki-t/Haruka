@@ -263,7 +263,11 @@ type VhdxMerge() =
                             struct( lba2, ubufcnt2, gfs2 )
                         elif lba2 >= lbaend  then
                             // If a range spans across payload blocks, it is not treated as a contiguous region.
-                            struct( lba2, ( ubufcnt2 + 1 ), gfs2 )
+                            let struct( a, _ ) = updateLbaBuf.[ ubufcnt2 ]
+                            if a = blkcnt_me.ofUInt64 UInt64.MaxValue then
+                                struct( lba2, ubufcnt2, gfs2 )
+                            else
+                                struct( lba2, ubufcnt2 + 1, gfs2 )
                         else
                             let struct( cpdidx, _ ) = VhdxCommons.LBAtoPayloadBlockIndex lba2 mstr
                             match mstr.BAT.Payloads.[ int cpdidx ].State with 
