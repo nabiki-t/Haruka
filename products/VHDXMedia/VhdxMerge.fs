@@ -298,7 +298,6 @@ type VhdxMerge() =
                                     loop2 ( blkcnt_me.Incr lba2 ) ( ubufcnt2 + 1 ) gfs2
 
                             | PayloadPartiallyPresent ->
-
                                 let struct( sbIdx, bytePos, bitPos ) = VhdxCommons.LBAtoSectorBitmapIndex lba2 mstr
                                 let sbEntry = mstr.BAT.SectorBitmap.[ int32 sbIdx ].Bitmap
                                 if Array.isEmpty sbEntry then
@@ -518,13 +517,31 @@ type VhdxMerge() =
         ( updateLbaBuf : struct( BLKCNT64_T * BLKCNT32_T )[] )
         : ( uint64 * HashSet<SEC4K_T> * Dictionary< SEC4K_T, ArraySegment<byte> > * BLKCNT64_T ) =
 
+        if Array.isEmpty updateLbaBuf then
+            raise <| VhdxMediaException( "updateLbaBuf must not be empty." )
+
+        if dstr.VDI.LogicalSectorSize <> mstr.VDI.LogicalSectorSize then
+            raise <| VhdxMediaException( "Logical Sector Size unmatch." )
+        if dstr.VDI.VirtualDiskSize <> mstr.VDI.VirtualDiskSize then
+            raise <| VhdxMediaException( "Virtual Disk Size unmatch." )
+        if dstr.VDI.PayloadBlockSize <= 0u || mstr.VDI.PayloadBlockSize <= 0u then
+            raise <| VhdxMediaException( "Unexpected payload block size." )
+        if not dstr.VDI.HasParent || not mstr.VDI.HasParent then
+            raise <| VhdxMediaException( "A both VHDX file must have a parent." )
+        if dstr.BAT.SectorBitmap |> Array.exists ( _.Bitmap >> Array.isEmpty ) then
+            raise <| VhdxMediaException( "Sector bitmap is not allocated." )
+        if mstr.BAT.SectorBitmap |> Array.exists ( _.Bitmap >> Array.isEmpty ) then
+            raise <| VhdxMediaException( "Sector bitmap is not allocated." )
+
         let d_PayloadBlockLBACount = Functions.CalcBlockCount64 ( uint64 dstr.VDI.PayloadBlockSize ) dstr.VDI.LogicalSectorSize
         let m_PayloadBlockLBACount = Functions.CalcBlockCount64 ( uint64 mstr.VDI.PayloadBlockSize ) mstr.VDI.LogicalSectorSize
         let d_VirtualDiskLBACount = Functions.CalcBlockCount64 dstr.VDI.VirtualDiskSize dstr.VDI.LogicalSectorSize
 
+        if d_VirtualDiskLBACount <= startLba then
+            raise <| VhdxMediaException( "The value of startLba is out of range." )
+
         // initialize return buffer
-        for i = 0 to updateLbaBuf.Length - 1 do
-            updateLbaBuf.[i] <- struct( blkcnt_me.ofUInt64 UInt64.MaxValue, blkcnt_me.ofUInt32 UInt32.MaxValue )
+        Array.fill updateLbaBuf 0 updateLbaBuf.Length struct( blkcnt_me.ofUInt64 UInt64.MaxValue, blkcnt_me.ofUInt32 UInt32.MaxValue )
 
         let updatedSB4K = Dictionary< SEC4K_T, ArraySegment<byte> >()
         let updatedPB4K = HashSet<SEC4K_T>()
@@ -537,10 +554,12 @@ type VhdxMerge() =
         let rec loop1 struct ( lba1 : BLKCNT64_T, ubufcnt1 : int, gfs1 : uint64 )  : struct( uint64 * BLKCNT64_T ) =
             if lba1 < d_VirtualDiskLBACount && ubufcnt1 < updateLbaBuf.Length then
 
-                let struct( pdidx, pblbaoff ) = VhdxCommons.LBAtoPayloadBlockIndex lba1 dstr
+                let struct( pdidx, _ ) = VhdxCommons.LBAtoPayloadBlockIndex lba1 dstr
                 let lbaend =
                     let struct( m_pdidx, _ ) = VhdxCommons.LBAtoPayloadBlockIndex lba1 mstr
-                    min ( ( uint64 pdidx + 1UL ) * d_PayloadBlockLBACount ) ( ( uint64 m_pdidx + 1UL ) * m_PayloadBlockLBACount )
+                    ( uint64 m_pdidx + 1UL ) * m_PayloadBlockLBACount
+                    |> min ( ( uint64 pdidx + 1UL ) * d_PayloadBlockLBACount )
+                    |> min d_VirtualDiskLBACount
 
                 match dstr.BAT.Payloads.[ int pdidx ].State with
                 | PayloadNotPresent
@@ -561,24 +580,50 @@ type VhdxMerge() =
                             struct( lba2, ubufcnt2, gfs2 )
                         elif lba2 >= lbaend  then
                             // If a range spans across payload blocks, it is not treated as a contiguous region.
-                            struct( lba2, ( ubufcnt2 + 1 ), gfs2 )
+                            let struct( a, _ ) = updateLbaBuf.[ ubufcnt2 ]
+                            if a = blkcnt_me.ofUInt64 UInt64.MaxValue then
+                                struct( lba2, ubufcnt2, gfs2 )
+                            else
+                                struct( lba2, ubufcnt2 + 1, gfs2 )
                         else
-                            let nextGFS2 = VhdxWriter.UpdatePBForAllocate mstr lba2 enumFreeList gfs2 updatedPB4K
-                            if VhdxWriter.UpdateSBForAllocate mstr lba2 updatedPB4K updatedSB4K then
-                                // The value needs to be copied to this LBA.
+                            let struct( cpdidx, _ ) = VhdxCommons.LBAtoPayloadBlockIndex lba2 mstr
+                            match mstr.BAT.Payloads.[ int cpdidx ].State with 
+                            | PayloadNotPresent
+                            | PayloadUndefined
+                            | PayloadUnapped ->
+                                let nextGFS2 = VhdxWriter.UpdatePBForAllocate mstr lba2 enumFreeList gfs2 updatedPB4K
+                                VhdxWriter.UpdateSBForAllocate mstr lba2 updatedPB4K updatedSB4K |> ignore
                                 let struct( a, b ) = updateLbaBuf.[ ubufcnt2 ]
                                 if a = blkcnt_me.ofUInt64 UInt64.MaxValue then
                                     updateLbaBuf.[ ubufcnt2 ] <- struct( lba2, blkcnt_me.one32 )
                                 else
                                     updateLbaBuf.[ ubufcnt2 ] <- struct( a, blkcnt_me.Incr b )
                                 loop2 ( blkcnt_me.Incr lba2 ) ubufcnt2 nextGFS2
-                            else
+
+                            | PayloadZero
+                            | PayloadFullyPresent ->
+                                // Since the child region is in use, there is no need to copy the parent's data.
                                 let struct( a, _ ) = updateLbaBuf.[ ubufcnt2 ]
                                 if a = blkcnt_me.ofUInt64 UInt64.MaxValue then
-                                    loop2 ( blkcnt_me.Incr lba2 ) ubufcnt2 nextGFS2
+                                    loop2 ( blkcnt_me.Incr lba2 ) ubufcnt2 gfs2
                                 else
-                                    loop2 ( blkcnt_me.Incr lba2 ) ( ubufcnt2 + 1 ) nextGFS2
+                                    loop2 ( blkcnt_me.Incr lba2 ) ( ubufcnt2 + 1 ) gfs2
 
+                            | PayloadPartiallyPresent ->
+                                if VhdxWriter.UpdateSBForAllocate mstr lba2 updatedPB4K updatedSB4K then
+                                    // The value needs to be copied to this LBA.
+                                    let struct( a, b ) = updateLbaBuf.[ ubufcnt2 ]
+                                    if a = blkcnt_me.ofUInt64 UInt64.MaxValue then
+                                        updateLbaBuf.[ ubufcnt2 ] <- struct( lba2, blkcnt_me.one32 )
+                                    else
+                                        updateLbaBuf.[ ubufcnt2 ] <- struct( a, blkcnt_me.Incr b )
+                                    loop2 ( blkcnt_me.Incr lba2 ) ubufcnt2 gfs2
+                                else
+                                    let struct( a, _ ) = updateLbaBuf.[ ubufcnt2 ]
+                                    if a = blkcnt_me.ofUInt64 UInt64.MaxValue then
+                                        loop2 ( blkcnt_me.Incr lba2 ) ubufcnt2 gfs2
+                                    else
+                                        loop2 ( blkcnt_me.Incr lba2 ) ( ubufcnt2 + 1 ) gfs2
                     loop2 lba1 ubufcnt1 gfs1
                     |> loop1
 
@@ -589,21 +634,56 @@ type VhdxMerge() =
                             struct( lba2, ubufcnt2, gfs2 )
                         elif lba2 >= lbaend  then
                             // If a range spans across payload blocks, it is not treated as a contiguous region.
-                            struct( lba2, ( ubufcnt2 + 1 ), gfs2 )
+                            let struct( a, _ ) = updateLbaBuf.[ ubufcnt2 ]
+                            if a = blkcnt_me.ofUInt64 UInt64.MaxValue then
+                                struct( lba2, ubufcnt2, gfs2 )
+                            else
+                                struct( lba2, ubufcnt2 + 1, gfs2 )
                         else
                             let struct( dsbidx, bytePos, bitPos ) = VhdxCommons.LBAtoSectorBitmapIndex lba2 dstr
                             let dsbState = ( dstr.BAT.SectorBitmap.[ int32 dsbidx ].Bitmap.[ int32 bytePos ] >>> ( int32 bitPos ) ) &&& 1uy
                             if dsbState = 1uy then
                                 // The logical sector in question is in use.
-                                let nextGFS2 = VhdxWriter.UpdatePBForAllocate mstr lba2 enumFreeList gfs2 updatedPB4K
-                                if VhdxWriter.UpdateSBForAllocate mstr lba2 updatedPB4K updatedSB4K then
-                                    // The value needs to be copied to this LBA.
+
+                                let struct( cpdidx, _ ) = VhdxCommons.LBAtoPayloadBlockIndex lba2 mstr
+                                match mstr.BAT.Payloads.[ int cpdidx ].State with
+                                | PayloadNotPresent
+                                | PayloadUndefined
+                                | PayloadUnapped ->
+                                    // Allocate a payload and copy the parent's data to the child.
+                                    let nextGFS2 = VhdxWriter.UpdatePBForAllocate mstr lba2 enumFreeList gfs2 updatedPB4K
+                                    VhdxWriter.UpdateSBForAllocate mstr lba2 updatedPB4K updatedSB4K |> ignore
                                     let struct( a, b ) = updateLbaBuf.[ ubufcnt2 ]
                                     if a = blkcnt_me.ofUInt64 UInt64.MaxValue then
                                         updateLbaBuf.[ ubufcnt2 ] <- struct( lba2, blkcnt_me.one32 )
                                     else
-                                        updateLbaBuf.[ ubufcnt2 ] <- struct( lba2, blkcnt_me.Incr b )
-                                loop2 ( blkcnt_me.Incr lba2 ) ubufcnt2 nextGFS2
+                                        updateLbaBuf.[ ubufcnt2 ] <- struct( a, blkcnt_me.Incr b )
+                                    loop2 ( blkcnt_me.Incr lba2 ) ubufcnt2 nextGFS2
+
+                                | PayloadZero
+                                | PayloadFullyPresent ->
+                                    // Since the child region is in use, there is no need to copy the parent's data.
+                                    let struct( a, _ ) = updateLbaBuf.[ ubufcnt2 ]
+                                    if a = blkcnt_me.ofUInt64 UInt64.MaxValue then
+                                        loop2 ( blkcnt_me.Incr lba2 ) ubufcnt2 gfs2
+                                    else
+                                        loop2 ( blkcnt_me.Incr lba2 ) ( ubufcnt2 + 1 ) gfs2
+
+                                | PayloadPartiallyPresent ->
+                                    if VhdxWriter.UpdateSBForAllocate mstr lba2 updatedPB4K updatedSB4K then
+                                        // The value needs to be copied to this LBA.
+                                        let struct( a, b ) = updateLbaBuf.[ ubufcnt2 ]
+                                        if a = blkcnt_me.ofUInt64 UInt64.MaxValue then
+                                            updateLbaBuf.[ ubufcnt2 ] <- struct( lba2, blkcnt_me.one32 )
+                                        else
+                                            updateLbaBuf.[ ubufcnt2 ] <- struct( a, blkcnt_me.Incr b )
+                                        loop2 ( blkcnt_me.Incr lba2 ) ubufcnt2 gfs2
+                                    else
+                                        let struct( a, _ ) = updateLbaBuf.[ ubufcnt2 ]
+                                        if a = blkcnt_me.ofUInt64 UInt64.MaxValue then
+                                            loop2 ( blkcnt_me.Incr lba2 ) ubufcnt2 gfs2
+                                        else
+                                            loop2 ( blkcnt_me.Incr lba2 ) ( ubufcnt2 + 1 ) gfs2
                             else
                                 // Since the logical sector in question is unused, there is no need to allocate it to the target VHDX.
                                 loop2 ( blkcnt_me.Incr lba2 ) ( ubufcnt2 + 1 ) gfs2
@@ -626,6 +706,11 @@ type VhdxMerge() =
     /// </param>
     static member MergeIntermediate ( structures : ( FileAccessor * VhdxStructures )[] ) ( delidx : int32 ) : Task =
         task {
+            if structures.Length < 2 then
+                raise <| VhdxMediaException( "The VHDX file to be deleted does not exist." )
+            if structures.Length <= delidx + 1 then
+                raise <| VhdxMediaException( "Out of range delidx value." )
+
             let ( dfa, dstr ) = structures.[ delidx ]
             let ( mfa, mstr ) = structures.[ delidx + 1 ]
 
