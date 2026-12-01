@@ -529,9 +529,9 @@ type VhdxMerge() =
         if not dstr.VDI.HasParent || not mstr.VDI.HasParent then
             raise <| VhdxMediaException( "A both VHDX file must have a parent." )
         if dstr.BAT.SectorBitmap |> Array.exists ( _.Bitmap >> Array.isEmpty ) then
-            raise <| VhdxMediaException( "Sector bitmap is not allocated." )
+            raise <| VhdxMediaException( "Sector bitmap in the parent VHDX file is not allocated." )
         if mstr.BAT.SectorBitmap |> Array.exists ( _.Bitmap >> Array.isEmpty ) then
-            raise <| VhdxMediaException( "Sector bitmap is not allocated." )
+            raise <| VhdxMediaException( "Sector bitmap in the child VHDX file is not allocated." )
 
         let d_PayloadBlockLBACount = Functions.CalcBlockCount64 ( uint64 dstr.VDI.PayloadBlockSize ) dstr.VDI.LogicalSectorSize
         let m_PayloadBlockLBACount = Functions.CalcBlockCount64 ( uint64 mstr.VDI.PayloadBlockSize ) mstr.VDI.LogicalSectorSize
@@ -686,7 +686,7 @@ type VhdxMerge() =
                                             loop2 ( blkcnt_me.Incr lba2 ) ( ubufcnt2 + 1 ) gfs2
                             else
                                 // Since the logical sector in question is unused, there is no need to allocate it to the target VHDX.
-                                loop2 ( blkcnt_me.Incr lba2 ) ( ubufcnt2 + 1 ) gfs2
+                                loop2 ( blkcnt_me.Incr lba2 ) ubufcnt2 gfs2
                     loop2 lba1 ubufcnt1 gfs1
                     |> loop1
             else

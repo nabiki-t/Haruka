@@ -817,20 +817,38 @@ type VhdxTestFunc() =
     static member CreateDifferencingVHDXFileAndTest
                     ( dskSize : uint64 ) ( blkSize : Blocksize ) ( pbSize1 : uint32 ) ( pbSize2 : uint32 )
                     ( f : ( FileAccessor -> FileAccessor -> Task ) ) : Task =
+        VhdxTestFunc.CreateManyDifferencingVHDXFileAndTest dskSize blkSize [| pbSize1; pbSize2; |] ( fun v -> f v.[0] v.[1] )
+
+    /// <summary>
+    ///  Generate many differencing VHDX files and run the test cases.
+    /// </summary>
+    /// <param name="dskSize">
+    ///  VHDX virtual disk size.
+    /// </param>
+    /// <param name="blkSize">
+    ///  VHDX block size.
+    /// </param>
+    /// <param name="pbSize">
+    ///  VHDX payload block sizes.
+    /// </param>
+    /// <param name="f">
+    ///  Specify the function of the test case to be executed.
+    /// </param>
+    static member CreateManyDifferencingVHDXFileAndTest
+                    ( dskSize : uint64 ) ( blkSize : Blocksize ) ( pbSize : uint32[] )
+                    ( f : ( FileAccessor[] -> Task ) ) : Task =
         task {
-            let pfname = Path.GetTempFileName()
-            let pfa = FileAccessor( pfname, 1u, false )
-            let cfname = Path.GetTempFileName()
-            let cfa = FileAccessor( cfname, 1u, false )
+            let fnames = Array.init pbSize.Length ( fun _ -> Path.GetTempFileName() )
+            let fas = fnames |> Array.map ( fun itr -> FileAccessor( itr, 1u, false ) )
             try
-                do! VhdxCreator.Create None pfa 0x100000u pbSize1 false dskSize blkSize
-                do! VhdxCreator.Create ( Some pfa ) cfa 0x100000u pbSize2 false dskSize blkSize
-                do! f pfa cfa
+                let mutable parent : FileAccessor option = None
+                for i = 0 to pbSize.Length - 1 do
+                    do! VhdxCreator.Create parent fas.[i] 0x100000u pbSize.[i] false dskSize blkSize
+                    parent <- Some fas.[i]
+                do! f fas
             finally
-                pfa.Close()
-                cfa.Close()
-                GlbFunc.DeleteFile pfname
-                GlbFunc.DeleteFile cfname
+                fas |> Array.iter _.Close()
+                fnames |> Array.iter GlbFunc.DeleteFile
         }
 
     /// <summary>

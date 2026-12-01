@@ -1,6 +1,6 @@
 //=============================================================================
 // Haruka Software Storage.
-// VhdxMergeTest.fs : Test cases for VhdxMerge class.
+// VhdxMergeTest1.fs : Test cases for VhdxMerge class.
 //
 
 //=============================================================================
@@ -29,7 +29,7 @@ open Haruka.Test
 //=============================================================================
 // Class implementation
 
-type VhdxMergeTest_Test () =
+type VhdxMerge1_Test () =
 
     [<Theory>]
     [<InlineData( 0x100000UL, 0x200000UL, 0UL,                  0x801u, "The source region is outside the bounds of the media" )>]
@@ -1167,49 +1167,3 @@ type VhdxMergeTest_Test () =
                 GlbFunc.DeleteFile pRndFileName
                 GlbFunc.DeleteFile cRndFileName
         } )
-
-    static member m_UpdateBATForMergeIntermediate_Fail_001_data : obj[][] = [|
-        [| 0; Blocksize.BS_512; Blocksize.BS_512; 0x100000UL; 0x100000UL; "updateLbaBuf must not be empty" |];
-        [| 1; Blocksize.BS_512; Blocksize.BS_4096; 0x100000UL; 0x100000UL; "Logical Sector Size unmatch" |];
-        [| 1; Blocksize.BS_512; Blocksize.BS_512; 0x100000UL; 0x200000UL; "Virtual Disk Size unmatch" |];
-    |]
-
-    [<Theory>]
-    [<MemberData( "m_UpdateBATForMergeIntermediate_Fail_001_data" )>]
-    member _.UpdateBATForMergeIntermediate_Fail_001 ( bufsize : int ) ( bs1 : Blocksize ) ( bs2 : Blocksize ) ( vds1 : uint64 ) ( vds2 : uint64 ) ( expmsg : string ) =
-        let testcase ( dfa : FileAccessor ) ( mfa : FileAccessor ) : Task = task {
-            let! dstr = VhdxReader.ReadVhdx dfa
-            let! mstr = VhdxReader.ReadVhdx mfa
-            let r =
-                Assert.ThrowsAny<VhdxMediaException>( fun _ ->
-                    let v = Array.zeroCreate< struct( BLKCNT64_T * BLKCNT32_T ) > bufsize
-                    let _ = VhdxMerge.UpdateBATForMergeIntermediate dstr mstr mstr.LastFileSize_AtLoaded blkcnt_me.zero64 v
-                    ()
-                )
-            Assert.StartsWith( expmsg, r.Message )
-        }
-        VhdxTestFunc.CreateTwoDynamicVHDXFileAndTest 0x100000u vds1 bs1 0x100000u vds2 bs2 testcase
-
-
-    static member m_UpdateBATForMergeIntermediate_Fail_002_data : obj[][] = [|
-        [| 0u; 0x100000u; |];
-        [| 0x100000u; 0u; |];
-    |]
-
-    [<Theory>]
-    [<MemberData( "m_UpdateBATForMergeIntermediate_Fail_002_data" )>]
-    member _.UpdateBATForMergeIntermediate_Fail_002 ( pb1 : uint32 ) ( pb2 : uint32 ) =
-        let testcase ( dfa : FileAccessor ) ( mfa : FileAccessor ) : Task = task {
-            let! dstr = VhdxReader.ReadVhdx dfa
-            let! mstr = VhdxReader.ReadVhdx mfa
-            let dstr2 = { dstr with VDI.PayloadBlockSize = pb1; }
-            let mstr2 = { mstr with VDI.PayloadBlockSize = pb2; }
-            let r =
-                Assert.ThrowsAny<VhdxMediaException>( fun _ ->
-                    let v = Array.zeroCreate< struct( BLKCNT64_T * BLKCNT32_T ) > 1
-                    let _ = VhdxMerge.UpdateBATForDeleteRoot dstr2 mstr2 mstr2.LastFileSize_AtLoaded blkcnt_me.zero64 v
-                    ()
-                )
-            Assert.StartsWith( "Unexpected payload block size", r.Message )
-        }
-        VhdxTestFunc.CreateTwoDynamicVHDXFileAndTest 0x100000u 0x100000UL Blocksize.BS_512 0x100000u 0x100000UL Blocksize.BS_512 testcase

@@ -28,7 +28,8 @@
     <Compile Include="VhdxCorrupterTest.fs" />
     <Compile Include="VhdxCreaterTest.fs" />
     <Compile Include="VhdxWriterTest.fs" />
-    <Compile Include="VhdxMergeTest.fs" />
+    <Compile Include="VhdxMergeTest1.fs" />
+    <Compile Include="VhdxMergeTest2.fs" />
     <Compile Include="main.fs" />
   </ItemGroup>
 
