@@ -146,3 +146,132 @@ type VhdxMerge2_Test () =
         let struct( start, count ) = updateLbaBuf.[0]
         Assert.StrictEqual( blkcnt_me.ofUInt64 UInt64.MaxValue, start )
         Assert.StrictEqual( blkcnt_me.ofUInt32 UInt32.MaxValue, count )
+
+    // If the payload sizes of the parent and child differ,
+    // the copy range is split at the respective payload boundaries.
+    static member m_UpdateBATForMergeIntermediate_002_data : obj[][] = [|
+        [| 0x180000u; 0x280000u; 3072UL; 2048UL; |];
+        [| 0x280000u; 0x180000u; 3072UL; 2048UL; |];
+    |]
+
+    [<Theory>]
+    [<MemberData( "m_UpdateBATForMergeIntermediate_002_data" )>]
+    member _.UpdateBATForMergeIntermediate_002 ( parentPbSize : uint32 ) ( childPbSize : uint32 ) ( firstRangeCount : uint64 ) ( secondRangeCount : uint64 ) =
+        let dstr = VhdxTestFunc.GenStructures 0x100000u parentPbSize 0xC00000UL Blocksize.BS_512 true
+        let mstr = VhdxTestFunc.GenStructures 0x100000u childPbSize 0xC00000UL Blocksize.BS_512 true
+        Array.iteri( fun idx itr -> dstr.BAT.Payloads.[idx] <- { itr with State = BatEntryStatePB.PayloadFullyPresent } ) dstr.BAT.Payloads
+        Array.iteri( fun idx itr -> mstr.BAT.Payloads.[idx] <- { itr with State = BatEntryStatePB.PayloadPartiallyPresent } ) mstr.BAT.Payloads
+        Array.iter( fun itr -> Array.fill itr.Bitmap 0 itr.Bitmap.Length 0uy ) mstr.BAT.SectorBitmap
+
+        let updateLbaBuf = Array.zeroCreate<struct( BLKCNT64_T * BLKCNT32_T )> 2
+        let _, _, _, nextLba =
+            VhdxMerge.UpdateBATForMergeIntermediate dstr mstr mstr.LastFileSize_AtLoaded blkcnt_me.zero64 updateLbaBuf
+
+        let struct( start1, count1 ) = updateLbaBuf.[0]
+        let struct( start2, count2 ) = updateLbaBuf.[1]
+        Assert.StrictEqual( blkcnt_me.zero64, start1 )
+        Assert.StrictEqual( blkcnt_me.ofUInt32 ( uint32 firstRangeCount ), count1 )
+        Assert.StrictEqual( blkcnt_me.ofUInt64 firstRangeCount, start2 )
+        Assert.StrictEqual( blkcnt_me.ofUInt32 ( uint32 secondRangeCount ), count2 )
+        Assert.StrictEqual( blkcnt_me.ofUInt64 5120UL, nextLba )
+
+    // If an unallocated region within the parent payload is encountered, the copy range is split.
+    [<Fact>]
+    member _.UpdateBATForMergeIntermediate_003 () =
+        let dstr = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x300000UL Blocksize.BS_512 true
+        let mstr = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x300000UL Blocksize.BS_512 true
+        dstr.BAT.Payloads.[0] <- { dstr.BAT.Payloads.[0] with State = BatEntryStatePB.PayloadFullyPresent }
+        dstr.BAT.Payloads.[1] <- { dstr.BAT.Payloads.[1] with State = BatEntryStatePB.PayloadNotPresent }
+        dstr.BAT.Payloads.[2] <- { dstr.BAT.Payloads.[2] with State = BatEntryStatePB.PayloadFullyPresent }
+        Array.iteri( fun idx itr -> mstr.BAT.Payloads.[idx] <- { itr with State = BatEntryStatePB.PayloadPartiallyPresent } ) mstr.BAT.Payloads
+        Array.iter( fun itr -> Array.fill itr.Bitmap 0 itr.Bitmap.Length 0uy ) mstr.BAT.SectorBitmap
+
+        let updateLbaBuf = Array.zeroCreate<struct( BLKCNT64_T * BLKCNT32_T )> 2
+        let _, _, _, nextLba =
+            VhdxMerge.UpdateBATForMergeIntermediate dstr mstr mstr.LastFileSize_AtLoaded blkcnt_me.zero64 updateLbaBuf
+
+        Assert.StrictEqual( blkcnt_me.ofUInt64 6144UL, nextLba )
+        let struct( start1, count1 ) = updateLbaBuf.[0]
+        let struct( start2, count2 ) = updateLbaBuf.[1]
+        Assert.StrictEqual( blkcnt_me.zero64, start1 )
+        Assert.StrictEqual( blkcnt_me.ofUInt32 2048u, count1 )
+        Assert.StrictEqual( blkcnt_me.ofUInt64 4096UL, start2 )
+        Assert.StrictEqual( blkcnt_me.ofUInt32 2048u, count2 )
+
+    // If the end of the virtual disk does not align with a payload boundary,
+    // include the partial LBA count up to the end in the copy range.
+    [<Fact>]
+    member _.UpdateBATForMergeIntermediate_004 () =
+        let dstr = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x180000UL Blocksize.BS_512 true
+        let mstr = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x180000UL Blocksize.BS_512 true
+        dstr.BAT.Payloads.[0] <- { dstr.BAT.Payloads.[0] with State = BatEntryStatePB.PayloadFullyPresent }
+        dstr.BAT.Payloads.[1] <- { dstr.BAT.Payloads.[1] with State = BatEntryStatePB.PayloadFullyPresent }
+        Array.iteri( fun idx itr -> mstr.BAT.Payloads.[idx] <- { itr with State = BatEntryStatePB.PayloadPartiallyPresent } ) mstr.BAT.Payloads
+        Array.iter( fun itr -> Array.fill itr.Bitmap 0 itr.Bitmap.Length 0uy ) mstr.BAT.SectorBitmap
+
+        let updateLbaBuf = Array.zeroCreate<struct( BLKCNT64_T * BLKCNT32_T )> 2
+        let _, _, _, nextLba =
+            VhdxMerge.UpdateBATForMergeIntermediate dstr mstr mstr.LastFileSize_AtLoaded blkcnt_me.zero64 updateLbaBuf
+
+        Assert.StrictEqual( blkcnt_me.ofUInt64 3072UL, nextLba )
+        let struct( start1, count1 ) = updateLbaBuf.[0]
+        let struct( start2, count2 ) = updateLbaBuf.[1]
+        Assert.StrictEqual( blkcnt_me.zero64, start1 )
+        Assert.StrictEqual( blkcnt_me.ofUInt32 2048u, count1 )
+        Assert.StrictEqual( blkcnt_me.ofUInt64 2048UL, start2 )
+        Assert.StrictEqual( blkcnt_me.ofUInt32 1024u, count2 )
+
+    // If processing begins at a payload boundary, it starts from that boundary and returns the next boundary.
+    [<Fact>]
+    member _.UpdateBATForMergeIntermediate_005 () =
+        let dstr = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x200000UL Blocksize.BS_512 true
+        let mstr = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x200000UL Blocksize.BS_512 true
+        dstr.BAT.Payloads.[1] <- { dstr.BAT.Payloads.[1] with State = BatEntryStatePB.PayloadPartiallyPresent }
+        mstr.BAT.Payloads.[1] <- { mstr.BAT.Payloads.[1] with State = BatEntryStatePB.PayloadPartiallyPresent }
+        Array.fill dstr.BAT.SectorBitmap.[0].Bitmap 0 dstr.BAT.SectorBitmap.[0].Bitmap.Length 0xFFuy
+
+        let updateLbaBuf = Array.zeroCreate<struct( BLKCNT64_T * BLKCNT32_T )> 1
+        let _, _, _, nextLba =
+            VhdxMerge.UpdateBATForMergeIntermediate dstr mstr mstr.LastFileSize_AtLoaded ( blkcnt_me.ofUInt64 2048UL ) updateLbaBuf
+
+        Assert.StrictEqual( blkcnt_me.ofUInt64 4096UL, nextLba )
+        let struct( start, count ) = updateLbaBuf.[0]
+        Assert.StrictEqual( blkcnt_me.ofUInt64 2048UL, start )
+        Assert.StrictEqual( blkcnt_me.ofUInt32 2048u, count )
+
+    // If starting from the final LBA, only that single sector is processed.
+    [<Fact>]
+    member _.UpdateBATForMergeIntermediate_006 () =
+        let dstr = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x100000UL Blocksize.BS_512 true
+        let mstr = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x100000UL Blocksize.BS_512 true
+        dstr.BAT.Payloads.[0] <- { dstr.BAT.Payloads.[0] with State = BatEntryStatePB.PayloadFullyPresent }
+        mstr.BAT.Payloads.[0] <- { mstr.BAT.Payloads.[0] with State = BatEntryStatePB.PayloadPartiallyPresent }
+
+        let updateLbaBuf = Array.zeroCreate<struct( BLKCNT64_T * BLKCNT32_T )> 1
+        let _, _, _, nextLba =
+            VhdxMerge.UpdateBATForMergeIntermediate dstr mstr mstr.LastFileSize_AtLoaded ( blkcnt_me.ofUInt64 2047UL ) updateLbaBuf
+
+        Assert.StrictEqual( blkcnt_me.ofUInt64 2048UL, nextLba )
+        let struct( start, count ) = updateLbaBuf.[0]
+        Assert.StrictEqual( blkcnt_me.ofUInt64 2047UL, start )
+        Assert.StrictEqual( blkcnt_me.one32, count )
+
+    // If updateLbaBuf becomes full, it returns the next unprocessed LBA.
+    [<Fact>]
+    member _.UpdateBATForMergeIntermediate_007 () =
+        let dstr = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x100000UL Blocksize.BS_512 true
+        let mstr = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x100000UL Blocksize.BS_512 true
+        dstr.BAT.Payloads.[0] <- { dstr.BAT.Payloads.[0] with State = BatEntryStatePB.PayloadFullyPresent }
+        mstr.BAT.Payloads.[0] <- { mstr.BAT.Payloads.[0] with State = BatEntryStatePB.PayloadPartiallyPresent }
+        mstr.BAT.SectorBitmap.[0].Bitmap.[0] <- 0x02uy
+
+        let updateLbaBuf = Array.zeroCreate<struct( BLKCNT64_T * BLKCNT32_T )> 1
+        let _, updatedPB, updatedSB, nextLba =
+            VhdxMerge.UpdateBATForMergeIntermediate dstr mstr mstr.LastFileSize_AtLoaded blkcnt_me.zero64 updateLbaBuf
+
+        Assert.StrictEqual( blkcnt_me.ofUInt64 2UL, nextLba )
+        Assert.Empty updatedPB
+        Assert.True( updatedSB.Count > 0 )
+        let struct( start, count ) = updateLbaBuf.[0]
+        Assert.StrictEqual( blkcnt_me.zero64, start )
+        Assert.StrictEqual( blkcnt_me.one32, count )
