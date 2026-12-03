@@ -708,7 +708,7 @@ type VhdxMerge() =
         task {
             if structures.Length < 2 then
                 raise <| VhdxMediaException( "The VHDX file to be deleted does not exist." )
-            if structures.Length <= delidx + 1 then
+            if delidx <= 0 || structures.Length - 1 <= delidx then
                 raise <| VhdxMediaException( "Out of range delidx value." )
 
             let ( dfa, dstr ) = structures.[ delidx ]
@@ -718,6 +718,11 @@ type VhdxMerge() =
             let d_VirtualDiskLBACount = Functions.CalcBlockCount64 dstr.VDI.VirtualDiskSize dstr.VDI.LogicalSectorSize
 
             // Flash log entries
+            let! _ =
+                if dstr.Log.Length > 0 then
+                    VhdxChecker.FlushLog dfa dstr
+                else
+                    Task.FromResult dstr.LoadedVarHeader
             let! verhd1 =
                 if mstr.Log.Length > 0 then
                     VhdxChecker.FlushLog mfa mstr
