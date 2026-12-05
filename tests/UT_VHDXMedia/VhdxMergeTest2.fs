@@ -478,3 +478,182 @@ type VhdxMerge2_Test () =
             finally
                 GlbFunc.DeleteFile rndFileName
         } )
+
+    [<Fact>]
+    member _.MergeIntermediate_002 () =
+        VhdxTestFunc.CreateManyDifferencingVHDXFileAndTest 0x500000UL Blocksize.BS_512 [| 0x100000u; 0x100000u; 0x100000u; |] ( fun vfa -> task {
+
+            let rfa = vfa.[0]
+            let pfa = vfa.[1]
+            let cfa = vfa.[2]
+
+            let pRndFileName = Path.GetTempFileName()
+            let cRndFileName = Path.GetTempFileName()
+            try
+                GlbFunc.CreateRandomFile pRndFileName 0x500000L
+                do! VhdxWriter.Write pfa pRndFileName blkcnt_me.zero64
+
+                GlbFunc.CreateRandomFile cRndFileName 0x500000L
+                do! VhdxWriter.Write cfa cRndFileName blkcnt_me.zero64
+
+                let! pstr = VhdxReader.ReadVhdx pfa
+                let! cstr = VhdxReader.ReadVhdx cfa
+
+                Array.iteri ( fun idx itr ->
+                    cstr.BAT.Payloads.[idx] <- { itr with State = BatEntryStatePB.PayloadPartiallyPresent }
+                ) cstr.BAT.Payloads
+                Array.fill cstr.BAT.SectorBitmap.[0].Bitmap 0 1280 0xAAuy
+
+                let! rstr = VhdxReader.ReadVhdx rfa
+                do! VhdxMerge.MergeIntermediate [| ( rfa, rstr ); ( pfa, pstr ); ( cfa, cstr ) |] 1
+
+                let resultData = Array.zeroCreate<byte> 0x500000
+                do! cfa.ReadArray cstr.BAT.Payloads.[0].FileOffset resultData
+                let pRndData = File.ReadAllBytes pRndFileName
+                let cRndData = File.ReadAllBytes cRndFileName
+
+                for i = 0 to 10239 do
+                    let v =
+                        if i % 2 = 0 then
+                            pRndData
+                        else
+                            cRndData
+                    for j = 0 to 511 do
+                        let idx = i * 512 + j
+                        Assert.StrictEqual( v.[idx], resultData.[idx] )
+
+            finally
+                GlbFunc.DeleteFile pRndFileName
+                GlbFunc.DeleteFile cRndFileName
+        } )
+
+    static member m_DeleteRoot_003_data : obj[][] = [|
+        [| BatEntryStatePB.PayloadNotPresent;       false; BatEntryStatePB.PayloadNotPresent;       false; 0; BatEntryStatePB.PayloadNotPresent;       |];
+        [| BatEntryStatePB.PayloadNotPresent;       false; BatEntryStatePB.PayloadPartiallyPresent; false; 0; BatEntryStatePB.PayloadPartiallyPresent; |];
+        [| BatEntryStatePB.PayloadNotPresent;       false; BatEntryStatePB.PayloadPartiallyPresent; true;  0; BatEntryStatePB.PayloadPartiallyPresent; |];
+        [| BatEntryStatePB.PayloadNotPresent;       false; BatEntryStatePB.PayloadFullyPresent;     false; 0; BatEntryStatePB.PayloadFullyPresent;     |];
+        [| BatEntryStatePB.PayloadUndefined;        false; BatEntryStatePB.PayloadNotPresent;       false; 0; BatEntryStatePB.PayloadNotPresent;       |];
+        [| BatEntryStatePB.PayloadUndefined;        false; BatEntryStatePB.PayloadPartiallyPresent; false; 0; BatEntryStatePB.PayloadPartiallyPresent; |];
+        [| BatEntryStatePB.PayloadUndefined;        false; BatEntryStatePB.PayloadPartiallyPresent; true;  0; BatEntryStatePB.PayloadPartiallyPresent; |];
+        [| BatEntryStatePB.PayloadUndefined;        false; BatEntryStatePB.PayloadFullyPresent;     false; 0; BatEntryStatePB.PayloadFullyPresent;     |];
+        [| BatEntryStatePB.PayloadUnapped;          false; BatEntryStatePB.PayloadNotPresent;       false; 0; BatEntryStatePB.PayloadNotPresent;       |];
+        [| BatEntryStatePB.PayloadUnapped;          false; BatEntryStatePB.PayloadPartiallyPresent; false; 0; BatEntryStatePB.PayloadPartiallyPresent; |];
+        [| BatEntryStatePB.PayloadUnapped;          false; BatEntryStatePB.PayloadPartiallyPresent; true;  0; BatEntryStatePB.PayloadPartiallyPresent; |];
+        [| BatEntryStatePB.PayloadUnapped;          false; BatEntryStatePB.PayloadFullyPresent;     false; 0; BatEntryStatePB.PayloadFullyPresent;     |];
+        [| BatEntryStatePB.PayloadZero;             false; BatEntryStatePB.PayloadNotPresent;       false; 2; BatEntryStatePB.PayloadFullyPresent;     |];
+        [| BatEntryStatePB.PayloadZero;             false; BatEntryStatePB.PayloadUndefined;        false; 2; BatEntryStatePB.PayloadFullyPresent;     |];
+        [| BatEntryStatePB.PayloadZero;             false; BatEntryStatePB.PayloadUnapped;          false; 2; BatEntryStatePB.PayloadFullyPresent;     |];
+        [| BatEntryStatePB.PayloadZero;             false; BatEntryStatePB.PayloadZero;             false; 0; BatEntryStatePB.PayloadZero;             |];
+        [| BatEntryStatePB.PayloadZero;             false; BatEntryStatePB.PayloadPartiallyPresent; false; 2; BatEntryStatePB.PayloadFullyPresent;     |];
+        [| BatEntryStatePB.PayloadZero;             false; BatEntryStatePB.PayloadPartiallyPresent; true;  0; BatEntryStatePB.PayloadPartiallyPresent; |];
+        [| BatEntryStatePB.PayloadZero;             false; BatEntryStatePB.PayloadFullyPresent;     false; 0; BatEntryStatePB.PayloadFullyPresent;     |];
+        [| BatEntryStatePB.PayloadFullyPresent;     false; BatEntryStatePB.PayloadNotPresent;       false; 1; BatEntryStatePB.PayloadFullyPresent;     |];
+        [| BatEntryStatePB.PayloadFullyPresent;     false; BatEntryStatePB.PayloadUndefined;        false; 1; BatEntryStatePB.PayloadFullyPresent;     |];
+        [| BatEntryStatePB.PayloadFullyPresent;     false; BatEntryStatePB.PayloadUnapped;          false; 1; BatEntryStatePB.PayloadFullyPresent;     |];
+        [| BatEntryStatePB.PayloadFullyPresent;     false; BatEntryStatePB.PayloadZero;             false; 0; BatEntryStatePB.PayloadZero;             |];
+        [| BatEntryStatePB.PayloadFullyPresent;     false; BatEntryStatePB.PayloadPartiallyPresent; false; 1; BatEntryStatePB.PayloadFullyPresent;     |];
+        [| BatEntryStatePB.PayloadFullyPresent;     false; BatEntryStatePB.PayloadPartiallyPresent; true;  0; BatEntryStatePB.PayloadPartiallyPresent; |];
+        [| BatEntryStatePB.PayloadFullyPresent;     false; BatEntryStatePB.PayloadFullyPresent;     false; 0; BatEntryStatePB.PayloadFullyPresent;     |];
+
+        [| BatEntryStatePB.PayloadPartiallyPresent; false; BatEntryStatePB.PayloadNotPresent;       false; 0; BatEntryStatePB.PayloadNotPresent;       |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; false; BatEntryStatePB.PayloadUndefined;        false; 0; BatEntryStatePB.PayloadUndefined;        |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; false; BatEntryStatePB.PayloadUnapped;          false; 0; BatEntryStatePB.PayloadUnapped;          |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; false; BatEntryStatePB.PayloadZero;             false; 0; BatEntryStatePB.PayloadZero;             |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; false; BatEntryStatePB.PayloadPartiallyPresent; false; 0; BatEntryStatePB.PayloadPartiallyPresent; |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; false; BatEntryStatePB.PayloadPartiallyPresent; true;  0; BatEntryStatePB.PayloadPartiallyPresent; |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; false; BatEntryStatePB.PayloadFullyPresent;     false; 0; BatEntryStatePB.PayloadFullyPresent;     |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; true;  BatEntryStatePB.PayloadNotPresent;       false; 1; BatEntryStatePB.PayloadFullyPresent;     |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; true;  BatEntryStatePB.PayloadUndefined;        false; 1; BatEntryStatePB.PayloadFullyPresent;     |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; true;  BatEntryStatePB.PayloadUnapped;          false; 1; BatEntryStatePB.PayloadFullyPresent;     |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; true;  BatEntryStatePB.PayloadZero;             false; 0; BatEntryStatePB.PayloadZero;             |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; true;  BatEntryStatePB.PayloadPartiallyPresent; false; 1; BatEntryStatePB.PayloadFullyPresent;     |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; true;  BatEntryStatePB.PayloadPartiallyPresent; true;  0; BatEntryStatePB.PayloadPartiallyPresent; |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; true;  BatEntryStatePB.PayloadFullyPresent;     false; 0; BatEntryStatePB.PayloadFullyPresent;     |];
+    |]
+
+    [<Theory>]
+    [<MemberData( "m_DeleteRoot_003_data" )>]
+    member _.DeleteRoot_003 ( parentState : BatEntryStatePB ) ( pused : bool ) ( childState : BatEntryStatePB ) ( cused : bool ) ( expr : int ) ( expstat : BatEntryStatePB ) =
+
+        VhdxTestFunc.CreateManyDifferencingVHDXFileAndTest 0x100000UL Blocksize.BS_512 [| 0x100000u; 0x100000u; 0x100000u; |] ( fun vfa -> task {
+            let rfa = vfa.[0]
+            let pfa = vfa.[1]
+            let cfa = vfa.[2]
+
+            let pRndFileName = Path.GetTempFileName()
+            let cRndFileName = Path.GetTempFileName()
+            try
+                GlbFunc.CreateRandomFile pRndFileName 0x100000L
+                do! VhdxWriter.Write pfa pRndFileName blkcnt_me.zero64
+
+                let! pstr = VhdxReader.ReadVhdx pfa
+                pstr.BAT.Payloads.[0] <- { pstr.BAT.Payloads.[0] with State = parentState }
+                let bv1 =
+                    match parentState with
+                    | BatEntryStatePB.PayloadNotPresent
+                    | BatEntryStatePB.PayloadUndefined
+                    | BatEntryStatePB.PayloadUnapped ->
+                        0uy
+                    | BatEntryStatePB.PayloadZero
+                    | BatEntryStatePB.PayloadFullyPresent ->
+                        0xFFuy
+                    | BatEntryStatePB.PayloadPartiallyPresent ->
+                        if pused then 0xFFuy else 0x00uy
+                Array.fill pstr.BAT.SectorBitmap.[0].Bitmap 0 256 bv1
+
+                GlbFunc.CreateRandomFile cRndFileName 0x100000L
+                do! VhdxWriter.Write cfa cRndFileName blkcnt_me.zero64
+
+                let! cstr = VhdxReader.ReadVhdx cfa
+                cstr.BAT.Payloads.[0] <- { cstr.BAT.Payloads.[0] with State = childState }
+                let bv2 =
+                    match childState with
+                    | BatEntryStatePB.PayloadNotPresent
+                    | BatEntryStatePB.PayloadUndefined
+                    | BatEntryStatePB.PayloadUnapped ->
+                        0uy
+                    | BatEntryStatePB.PayloadZero
+                    | BatEntryStatePB.PayloadFullyPresent ->
+                        0xFFuy
+                    | BatEntryStatePB.PayloadPartiallyPresent ->
+                        if cused then 0xFFuy else 0x00uy
+                Array.fill cstr.BAT.SectorBitmap.[0].Bitmap 0 256 bv2
+                let! _ = VhdxWriter.WriteUpdatedBAT cfa cstr cstr.LoadedVarHeader [| sec4k_me.ofUInt64( cstr.BAT.BATRegionOffset / 4096UL ) |] cfa.FileSize
+
+                let! rstr = VhdxReader.ReadVhdx rfa
+                do! VhdxMerge.MergeIntermediate [| ( rfa, rstr ); ( pfa, pstr ); ( cfa, cstr ) |] 1
+
+                let resultData = Array.zeroCreate<byte> 0x100000
+                let! cstr2 = VhdxReader.ReadVhdx cfa
+                do! cfa.ReadArray cstr.BAT.Payloads.[0].FileOffset resultData   // If the payload is NotPresent, the file offset cannot be obtained, so the old cstr is referenced.
+                let rndData =
+                    match expr with
+                    | 0 ->  // The child data is not updated.
+                        File.ReadAllBytes cRndFileName
+                    | 1 ->  // The parent's data is written into the child.
+                        File.ReadAllBytes pRndFileName
+                    | _ ->  // zero-cleared
+                        Array.zeroCreate<byte> 0x100000
+                Assert.True(( resultData = rndData ))
+
+                Assert.StrictEqual( expstat, cstr2.BAT.Payloads.[0].State )
+                Assert.StrictEqual( BatEntryStateSB.SectorBitmapPresent, cstr2.BAT.SectorBitmap.[0].SBState )
+(*
+                let expbmp =
+                    if bv1 = 0uy && bv2 = 0uy then
+                        0uy
+                    else
+                        0xFFuy
+                for i = 0 to 255 do
+                    Assert.StrictEqual( expbmp, cstr2.BAT.SectorBitmap.[0].Bitmap.[i] )*)
+
+                Assert.NotStrictEqual( cstr.LoadedVarHeader.FileWriteGuid, cstr2.LoadedVarHeader.FileWriteGuid )
+                Assert.NotStrictEqual( cstr.LoadedVarHeader.DataWriteGuid, cstr2.LoadedVarHeader.DataWriteGuid )
+                Assert.StrictEqual( Guid(), cstr2.LoadedVarHeader.LogGuid )
+                Assert.EndsWith( rfa.FileName, cstr2.VDI.ParentLocator.[ "absolute_win32_path" ] )
+                Assert.True cstr2.VDI.HasParent
+
+            finally
+                GlbFunc.DeleteFile pRndFileName
+                GlbFunc.DeleteFile cRndFileName
+        } )
