@@ -398,3 +398,83 @@ type VhdxMerge2_Test () =
         else
             Assert.StrictEqual( blkcnt_me.ofUInt64 UInt64.MaxValue, start )
             Assert.StrictEqual( blkcnt_me.ofUInt32 UInt32.MaxValue, count )
+
+    [<Theory>]
+    [<InlineData( 0 )>]
+    [<InlineData( 1 )>]
+    [<InlineData( 2 )>]
+    member _.MergeIntermediate_Fail_001 ( vcnt : int32 ) =
+        let structures = Array.zeroCreate< FileAccessor * VhdxStructures > vcnt
+        task {
+            let! ex =
+                Assert.ThrowsAsync<VhdxMediaException>( fun _ ->
+                    VhdxMerge.MergeIntermediate structures 1
+                )
+            Assert.StartsWith( "The VHDX file to be deleted does not exist", ex.Message )
+        }
+
+    [<Theory>]
+    [<InlineData( -1 )>]
+    [<InlineData( 0 )>]
+    [<InlineData( 2 )>]
+    [<InlineData( 0x7FFFFFFF )>]
+    [<InlineData( 0x80000000 )>]
+    member _.MergeIntermediate_Fail_002 ( aidx : int32 ) =
+        let structures = Array.zeroCreate< FileAccessor * VhdxStructures > 3
+        task {
+            let! ex =
+                Assert.ThrowsAsync<VhdxMediaException>( fun _ ->
+                    VhdxMerge.MergeIntermediate structures aidx
+                )
+            Assert.StartsWith( "Out of range delidx value", ex.Message )
+        }
+
+    [<Fact>]
+    member _.MergeIntermediate_001 () =
+        VhdxTestFunc.CreateManyDifferencingVHDXFileAndTest 0x100000UL Blocksize.BS_512 [| 0x100000u; 0x100000u; 0x100000u; |] ( fun vfa -> task {
+
+            let rfa = vfa.[0]
+            let pfa = vfa.[1]
+            let cfa = vfa.[2]
+
+            // inject unprocessed log to child VHDX file.
+            let! cstr = VhdxReader.ReadVhdx cfa
+            do! VhdxCorrupter.Inject cfa [ sec4k_me.ofUInt64( cstr.BAT.BATRegionOffset / 4096UL ) ]
+            let! cstr2 = VhdxReader.ReadVhdx cfa
+            Assert.NotEmpty cstr2.Log
+            let oldSequenceNumber = cstr2.LoadedVarHeader.SequenceNumber
+            Assert.StrictEqual( BatEntryStatePB.PayloadNotPresent, cstr2.BAT.Payloads.[0].State )
+
+            // inject unprocessed log to parent VHDX file.
+            let! pstr = VhdxReader.ReadVhdx pfa
+            do! VhdxCorrupter.Inject pfa [ sec4k_me.ofUInt64( pstr.BAT.BATRegionOffset / 4096UL ) ]
+            let! pstr2 = VhdxReader.ReadVhdx pfa
+            Assert.NotEmpty pstr2.Log
+
+            let rndFileName = Path.GetTempFileName()
+            try
+                // Write random numbers to the parent VHDX file.
+                GlbFunc.CreateRandomFile rndFileName 0x100000L
+                do! VhdxWriter.Write pfa rndFileName blkcnt_me.zero64
+                let! pstr3 = VhdxReader.ReadVhdx pfa
+                Assert.StrictEqual( BatEntryStatePB.PayloadFullyPresent, pstr3.BAT.Payloads.[0].State )
+
+                let! rstr = VhdxReader.ReadVhdx rfa
+                do! VhdxMerge.MergeIntermediate [| ( rfa, rstr ); ( pfa, pstr3 ); ( cfa, cstr2 ) |] 1
+
+                let! cstr3 = VhdxReader.ReadVhdx cfa
+                Assert.True cstr3.VDI.HasParent
+                Assert.EndsWith( rfa.FileName, cstr3.VDI.ParentLocator.[ "absolute_win32_path" ] )
+                Assert.True( cstr3.LoadedVarHeader.SequenceNumber >= oldSequenceNumber + 2UL )
+
+                Assert.StrictEqual( BatEntryStatePB.PayloadFullyPresent, cstr3.BAT.Payloads.[0].State )
+                for i = 0 to 255 do
+                    Assert.StrictEqual( 0xFFuy, cstr3.BAT.SectorBitmap.[0].Bitmap.[i] )
+
+                let resultData = Array.init 0x100000 ( fun i -> i |> byte )
+                do! cfa.ReadArray cstr3.BAT.Payloads.[0].FileOffset resultData
+                let rndData = File.ReadAllBytes rndFileName
+                Assert.True(( resultData = rndData ))
+            finally
+                GlbFunc.DeleteFile rndFileName
+        } )
