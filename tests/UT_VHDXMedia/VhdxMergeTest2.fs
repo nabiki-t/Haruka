@@ -527,53 +527,52 @@ type VhdxMerge2_Test () =
                 GlbFunc.DeleteFile cRndFileName
         } )
 
-    static member m_DeleteRoot_003_data : obj[][] = [|
-        [| BatEntryStatePB.PayloadNotPresent;       false; BatEntryStatePB.PayloadNotPresent;       false; 0; BatEntryStatePB.PayloadNotPresent;       |];
-        [| BatEntryStatePB.PayloadNotPresent;       false; BatEntryStatePB.PayloadPartiallyPresent; false; 0; BatEntryStatePB.PayloadPartiallyPresent; |];
-        [| BatEntryStatePB.PayloadNotPresent;       false; BatEntryStatePB.PayloadPartiallyPresent; true;  0; BatEntryStatePB.PayloadPartiallyPresent; |];
-        [| BatEntryStatePB.PayloadNotPresent;       false; BatEntryStatePB.PayloadFullyPresent;     false; 0; BatEntryStatePB.PayloadFullyPresent;     |];
-        [| BatEntryStatePB.PayloadUndefined;        false; BatEntryStatePB.PayloadNotPresent;       false; 0; BatEntryStatePB.PayloadNotPresent;       |];
-        [| BatEntryStatePB.PayloadUndefined;        false; BatEntryStatePB.PayloadPartiallyPresent; false; 0; BatEntryStatePB.PayloadPartiallyPresent; |];
-        [| BatEntryStatePB.PayloadUndefined;        false; BatEntryStatePB.PayloadPartiallyPresent; true;  0; BatEntryStatePB.PayloadPartiallyPresent; |];
-        [| BatEntryStatePB.PayloadUndefined;        false; BatEntryStatePB.PayloadFullyPresent;     false; 0; BatEntryStatePB.PayloadFullyPresent;     |];
-        [| BatEntryStatePB.PayloadUnapped;          false; BatEntryStatePB.PayloadNotPresent;       false; 0; BatEntryStatePB.PayloadNotPresent;       |];
-        [| BatEntryStatePB.PayloadUnapped;          false; BatEntryStatePB.PayloadPartiallyPresent; false; 0; BatEntryStatePB.PayloadPartiallyPresent; |];
-        [| BatEntryStatePB.PayloadUnapped;          false; BatEntryStatePB.PayloadPartiallyPresent; true;  0; BatEntryStatePB.PayloadPartiallyPresent; |];
-        [| BatEntryStatePB.PayloadUnapped;          false; BatEntryStatePB.PayloadFullyPresent;     false; 0; BatEntryStatePB.PayloadFullyPresent;     |];
-        [| BatEntryStatePB.PayloadZero;             false; BatEntryStatePB.PayloadNotPresent;       false; 2; BatEntryStatePB.PayloadFullyPresent;     |];
-        [| BatEntryStatePB.PayloadZero;             false; BatEntryStatePB.PayloadUndefined;        false; 2; BatEntryStatePB.PayloadFullyPresent;     |];
-        [| BatEntryStatePB.PayloadZero;             false; BatEntryStatePB.PayloadUnapped;          false; 2; BatEntryStatePB.PayloadFullyPresent;     |];
-        [| BatEntryStatePB.PayloadZero;             false; BatEntryStatePB.PayloadZero;             false; 0; BatEntryStatePB.PayloadZero;             |];
-        [| BatEntryStatePB.PayloadZero;             false; BatEntryStatePB.PayloadPartiallyPresent; false; 2; BatEntryStatePB.PayloadFullyPresent;     |];
-        [| BatEntryStatePB.PayloadZero;             false; BatEntryStatePB.PayloadPartiallyPresent; true;  0; BatEntryStatePB.PayloadPartiallyPresent; |];
-        [| BatEntryStatePB.PayloadZero;             false; BatEntryStatePB.PayloadFullyPresent;     false; 0; BatEntryStatePB.PayloadFullyPresent;     |];
-        [| BatEntryStatePB.PayloadFullyPresent;     false; BatEntryStatePB.PayloadNotPresent;       false; 1; BatEntryStatePB.PayloadFullyPresent;     |];
-        [| BatEntryStatePB.PayloadFullyPresent;     false; BatEntryStatePB.PayloadUndefined;        false; 1; BatEntryStatePB.PayloadFullyPresent;     |];
-        [| BatEntryStatePB.PayloadFullyPresent;     false; BatEntryStatePB.PayloadUnapped;          false; 1; BatEntryStatePB.PayloadFullyPresent;     |];
-        [| BatEntryStatePB.PayloadFullyPresent;     false; BatEntryStatePB.PayloadZero;             false; 0; BatEntryStatePB.PayloadZero;             |];
-        [| BatEntryStatePB.PayloadFullyPresent;     false; BatEntryStatePB.PayloadPartiallyPresent; false; 1; BatEntryStatePB.PayloadFullyPresent;     |];
-        [| BatEntryStatePB.PayloadFullyPresent;     false; BatEntryStatePB.PayloadPartiallyPresent; true;  0; BatEntryStatePB.PayloadPartiallyPresent; |];
-        [| BatEntryStatePB.PayloadFullyPresent;     false; BatEntryStatePB.PayloadFullyPresent;     false; 0; BatEntryStatePB.PayloadFullyPresent;     |];
-
-        [| BatEntryStatePB.PayloadPartiallyPresent; false; BatEntryStatePB.PayloadNotPresent;       false; 0; BatEntryStatePB.PayloadNotPresent;       |];
-        [| BatEntryStatePB.PayloadPartiallyPresent; false; BatEntryStatePB.PayloadUndefined;        false; 0; BatEntryStatePB.PayloadUndefined;        |];
-        [| BatEntryStatePB.PayloadPartiallyPresent; false; BatEntryStatePB.PayloadUnapped;          false; 0; BatEntryStatePB.PayloadUnapped;          |];
-        [| BatEntryStatePB.PayloadPartiallyPresent; false; BatEntryStatePB.PayloadZero;             false; 0; BatEntryStatePB.PayloadZero;             |];
-        [| BatEntryStatePB.PayloadPartiallyPresent; false; BatEntryStatePB.PayloadPartiallyPresent; false; 0; BatEntryStatePB.PayloadPartiallyPresent; |];
-        [| BatEntryStatePB.PayloadPartiallyPresent; false; BatEntryStatePB.PayloadPartiallyPresent; true;  0; BatEntryStatePB.PayloadPartiallyPresent; |];
-        [| BatEntryStatePB.PayloadPartiallyPresent; false; BatEntryStatePB.PayloadFullyPresent;     false; 0; BatEntryStatePB.PayloadFullyPresent;     |];
-        [| BatEntryStatePB.PayloadPartiallyPresent; true;  BatEntryStatePB.PayloadNotPresent;       false; 1; BatEntryStatePB.PayloadFullyPresent;     |];
-        [| BatEntryStatePB.PayloadPartiallyPresent; true;  BatEntryStatePB.PayloadUndefined;        false; 1; BatEntryStatePB.PayloadFullyPresent;     |];
-        [| BatEntryStatePB.PayloadPartiallyPresent; true;  BatEntryStatePB.PayloadUnapped;          false; 1; BatEntryStatePB.PayloadFullyPresent;     |];
-        [| BatEntryStatePB.PayloadPartiallyPresent; true;  BatEntryStatePB.PayloadZero;             false; 0; BatEntryStatePB.PayloadZero;             |];
-        [| BatEntryStatePB.PayloadPartiallyPresent; true;  BatEntryStatePB.PayloadPartiallyPresent; false; 1; BatEntryStatePB.PayloadFullyPresent;     |];
-        [| BatEntryStatePB.PayloadPartiallyPresent; true;  BatEntryStatePB.PayloadPartiallyPresent; true;  0; BatEntryStatePB.PayloadPartiallyPresent; |];
-        [| BatEntryStatePB.PayloadPartiallyPresent; true;  BatEntryStatePB.PayloadFullyPresent;     false; 0; BatEntryStatePB.PayloadFullyPresent;     |];
+    static member m_MergeIntermediate_003_data : obj[][] = [|
+        [| BatEntryStatePB.PayloadNotPresent;       false; BatEntryStatePB.PayloadNotPresent;       false; 0; BatEntryStatePB.PayloadNotPresent;       0x00uy; |];
+        [| BatEntryStatePB.PayloadNotPresent;       false; BatEntryStatePB.PayloadPartiallyPresent; false; 0; BatEntryStatePB.PayloadPartiallyPresent; 0x00uy; |];
+        [| BatEntryStatePB.PayloadNotPresent;       false; BatEntryStatePB.PayloadPartiallyPresent; true;  0; BatEntryStatePB.PayloadPartiallyPresent; 0xFFuy; |];
+        [| BatEntryStatePB.PayloadNotPresent;       false; BatEntryStatePB.PayloadFullyPresent;     false; 0; BatEntryStatePB.PayloadFullyPresent;     0xFFuy; |];
+        [| BatEntryStatePB.PayloadUndefined;        false; BatEntryStatePB.PayloadNotPresent;       false; 0; BatEntryStatePB.PayloadNotPresent;       0x00uy; |];
+        [| BatEntryStatePB.PayloadUndefined;        false; BatEntryStatePB.PayloadPartiallyPresent; false; 0; BatEntryStatePB.PayloadPartiallyPresent; 0x00uy; |];
+        [| BatEntryStatePB.PayloadUndefined;        false; BatEntryStatePB.PayloadPartiallyPresent; true;  0; BatEntryStatePB.PayloadPartiallyPresent; 0xFFuy; |];
+        [| BatEntryStatePB.PayloadUndefined;        false; BatEntryStatePB.PayloadFullyPresent;     false; 0; BatEntryStatePB.PayloadFullyPresent;     0xFFuy; |];
+        [| BatEntryStatePB.PayloadUnapped;          false; BatEntryStatePB.PayloadNotPresent;       false; 0; BatEntryStatePB.PayloadNotPresent;       0x00uy; |];
+        [| BatEntryStatePB.PayloadUnapped;          false; BatEntryStatePB.PayloadPartiallyPresent; false; 0; BatEntryStatePB.PayloadPartiallyPresent; 0x00uy; |];
+        [| BatEntryStatePB.PayloadUnapped;          false; BatEntryStatePB.PayloadPartiallyPresent; true;  0; BatEntryStatePB.PayloadPartiallyPresent; 0xFFuy; |];
+        [| BatEntryStatePB.PayloadUnapped;          false; BatEntryStatePB.PayloadFullyPresent;     false; 0; BatEntryStatePB.PayloadFullyPresent;     0xFFuy; |];
+        [| BatEntryStatePB.PayloadZero;             false; BatEntryStatePB.PayloadNotPresent;       false; 2; BatEntryStatePB.PayloadFullyPresent;     0xFFuy; |];
+        [| BatEntryStatePB.PayloadZero;             false; BatEntryStatePB.PayloadUndefined;        false; 2; BatEntryStatePB.PayloadFullyPresent;     0xFFuy; |];
+        [| BatEntryStatePB.PayloadZero;             false; BatEntryStatePB.PayloadUnapped;          false; 2; BatEntryStatePB.PayloadFullyPresent;     0xFFuy; |];
+        [| BatEntryStatePB.PayloadZero;             false; BatEntryStatePB.PayloadZero;             false; 0; BatEntryStatePB.PayloadZero;             0xFFuy; |];
+        [| BatEntryStatePB.PayloadZero;             false; BatEntryStatePB.PayloadPartiallyPresent; false; 2; BatEntryStatePB.PayloadFullyPresent;     0xFFuy; |];
+        [| BatEntryStatePB.PayloadZero;             false; BatEntryStatePB.PayloadPartiallyPresent; true;  0; BatEntryStatePB.PayloadPartiallyPresent; 0xFFuy; |];
+        [| BatEntryStatePB.PayloadZero;             false; BatEntryStatePB.PayloadFullyPresent;     false; 0; BatEntryStatePB.PayloadFullyPresent;     0xFFuy; |];
+        [| BatEntryStatePB.PayloadFullyPresent;     false; BatEntryStatePB.PayloadNotPresent;       false; 1; BatEntryStatePB.PayloadFullyPresent;     0xFFuy; |];
+        [| BatEntryStatePB.PayloadFullyPresent;     false; BatEntryStatePB.PayloadUndefined;        false; 1; BatEntryStatePB.PayloadFullyPresent;     0xFFuy; |];
+        [| BatEntryStatePB.PayloadFullyPresent;     false; BatEntryStatePB.PayloadUnapped;          false; 1; BatEntryStatePB.PayloadFullyPresent;     0xFFuy; |];
+        [| BatEntryStatePB.PayloadFullyPresent;     false; BatEntryStatePB.PayloadZero;             false; 0; BatEntryStatePB.PayloadZero;             0xFFuy; |];
+        [| BatEntryStatePB.PayloadFullyPresent;     false; BatEntryStatePB.PayloadPartiallyPresent; false; 1; BatEntryStatePB.PayloadFullyPresent;     0xFFuy; |];
+        [| BatEntryStatePB.PayloadFullyPresent;     false; BatEntryStatePB.PayloadPartiallyPresent; true;  0; BatEntryStatePB.PayloadPartiallyPresent; 0xFFuy; |];
+        [| BatEntryStatePB.PayloadFullyPresent;     false; BatEntryStatePB.PayloadFullyPresent;     false; 0; BatEntryStatePB.PayloadFullyPresent;     0xFFuy; |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; false; BatEntryStatePB.PayloadNotPresent;       false; 0; BatEntryStatePB.PayloadNotPresent;       0x00uy; |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; false; BatEntryStatePB.PayloadUndefined;        false; 0; BatEntryStatePB.PayloadUndefined;        0x00uy; |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; false; BatEntryStatePB.PayloadUnapped;          false; 0; BatEntryStatePB.PayloadUnapped;          0x00uy; |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; false; BatEntryStatePB.PayloadZero;             false; 0; BatEntryStatePB.PayloadZero;             0xFFuy; |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; false; BatEntryStatePB.PayloadPartiallyPresent; false; 0; BatEntryStatePB.PayloadPartiallyPresent; 0x00uy; |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; false; BatEntryStatePB.PayloadPartiallyPresent; true;  0; BatEntryStatePB.PayloadPartiallyPresent; 0xFFuy; |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; false; BatEntryStatePB.PayloadFullyPresent;     false; 0; BatEntryStatePB.PayloadFullyPresent;     0xFFuy; |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; true;  BatEntryStatePB.PayloadNotPresent;       false; 1; BatEntryStatePB.PayloadFullyPresent;     0xFFuy; |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; true;  BatEntryStatePB.PayloadUndefined;        false; 1; BatEntryStatePB.PayloadFullyPresent;     0xFFuy; |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; true;  BatEntryStatePB.PayloadUnapped;          false; 1; BatEntryStatePB.PayloadFullyPresent;     0xFFuy; |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; true;  BatEntryStatePB.PayloadZero;             false; 0; BatEntryStatePB.PayloadZero;             0xFFuy; |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; true;  BatEntryStatePB.PayloadPartiallyPresent; false; 1; BatEntryStatePB.PayloadFullyPresent;     0xFFuy; |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; true;  BatEntryStatePB.PayloadPartiallyPresent; true;  0; BatEntryStatePB.PayloadPartiallyPresent; 0xFFuy; |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; true;  BatEntryStatePB.PayloadFullyPresent;     false; 0; BatEntryStatePB.PayloadFullyPresent;     0xFFuy; |];
     |]
 
     [<Theory>]
-    [<MemberData( "m_DeleteRoot_003_data" )>]
-    member _.DeleteRoot_003 ( parentState : BatEntryStatePB ) ( pused : bool ) ( childState : BatEntryStatePB ) ( cused : bool ) ( expr : int ) ( expstat : BatEntryStatePB ) =
+    [<MemberData( "m_MergeIntermediate_003_data" )>]
+    member _.MergeIntermediate_003 ( parentState : BatEntryStatePB ) ( pused : bool ) ( childState : BatEntryStatePB ) ( cused : bool ) ( expr : int ) ( expstat : BatEntryStatePB ) ( expbmp : byte ) =
 
         VhdxTestFunc.CreateManyDifferencingVHDXFileAndTest 0x100000UL Blocksize.BS_512 [| 0x100000u; 0x100000u; 0x100000u; |] ( fun vfa -> task {
             let rfa = vfa.[0]
@@ -586,6 +585,7 @@ type VhdxMerge2_Test () =
                 GlbFunc.CreateRandomFile pRndFileName 0x100000L
                 do! VhdxWriter.Write pfa pRndFileName blkcnt_me.zero64
 
+                // Update the payload of the parent file.
                 let! pstr = VhdxReader.ReadVhdx pfa
                 pstr.BAT.Payloads.[0] <- { pstr.BAT.Payloads.[0] with State = parentState }
                 let bv1 =
@@ -604,6 +604,7 @@ type VhdxMerge2_Test () =
                 GlbFunc.CreateRandomFile cRndFileName 0x100000L
                 do! VhdxWriter.Write cfa cRndFileName blkcnt_me.zero64
 
+                // Update the payload and bitmap of the child file.
                 let! cstr = VhdxReader.ReadVhdx cfa
                 cstr.BAT.Payloads.[0] <- { cstr.BAT.Payloads.[0] with State = childState }
                 let bv2 =
@@ -618,6 +619,10 @@ type VhdxMerge2_Test () =
                     | BatEntryStatePB.PayloadPartiallyPresent ->
                         if cused then 0xFFuy else 0x00uy
                 Array.fill cstr.BAT.SectorBitmap.[0].Bitmap 0 256 bv2
+
+                // Write updated BAT and bitmap to the file.
+                let bmp4ksec = cstr.BAT.SectorBitmap.[0].FileOffset / 4096UL |> sec4k_me.ofUInt64
+                let! _ = VhdxWriter.WriteUpdatedSB cfa cstr cstr.LoadedVarHeader [| struct( bmp4ksec, ArraySegment( cstr.BAT.SectorBitmap.[0].Bitmap, 0, 4096 ) ) |]
                 let! _ = VhdxWriter.WriteUpdatedBAT cfa cstr cstr.LoadedVarHeader [| sec4k_me.ofUInt64( cstr.BAT.BATRegionOffset / 4096UL ) |] cfa.FileSize
 
                 let! rstr = VhdxReader.ReadVhdx rfa
@@ -638,14 +643,9 @@ type VhdxMerge2_Test () =
 
                 Assert.StrictEqual( expstat, cstr2.BAT.Payloads.[0].State )
                 Assert.StrictEqual( BatEntryStateSB.SectorBitmapPresent, cstr2.BAT.SectorBitmap.[0].SBState )
-(*
-                let expbmp =
-                    if bv1 = 0uy && bv2 = 0uy then
-                        0uy
-                    else
-                        0xFFuy
+
                 for i = 0 to 255 do
-                    Assert.StrictEqual( expbmp, cstr2.BAT.SectorBitmap.[0].Bitmap.[i] )*)
+                    Assert.StrictEqual( expbmp, cstr2.BAT.SectorBitmap.[0].Bitmap.[i] )
 
                 Assert.NotStrictEqual( cstr.LoadedVarHeader.FileWriteGuid, cstr2.LoadedVarHeader.FileWriteGuid )
                 Assert.NotStrictEqual( cstr.LoadedVarHeader.DataWriteGuid, cstr2.LoadedVarHeader.DataWriteGuid )
