@@ -776,6 +776,137 @@ type VhdxWriter_Test () =
         Assert.StrictEqual( BatEntryStatePB.PayloadFullyPresent, str.BAT.Payloads.[pbidx].State )
         Assert.True b
 
+    [<Fact>]
+    member _.ClearUnreferencedSB_Fail_001() =
+        let str = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x100000UL Blocksize.BS_512 false
+        let r = Assert.Throws<VhdxMediaException>( fun _ ->
+            VhdxWriter.ClearUnreferencedSB str ( Dictionary< SEC4K_T, ArraySegment<byte> >() )
+        )
+        Assert.StartsWith( "The sector bitmap cannot be updated unless it is a differencing VHDX file", r.Message )
+
+    [<Fact>]
+    member _.ClearUnreferencedSB_Fail_002() =
+        let str = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x100000UL Blocksize.BS_512 true
+        let str2 = {
+            str with
+                BAT.SectorBitmap = [||];
+        }
+        let r = Assert.Throws<VhdxMediaException>( fun _ ->
+            VhdxWriter.ClearUnreferencedSB str2 ( Dictionary< SEC4K_T, ArraySegment<byte> >() )
+        )
+        Assert.StartsWith( "An unexpected lack of sector bitmaps has occurred", r.Message )
+
+    [<Fact>]
+    member _.ClearUnreferencedSB_Fail_003() =
+        let str = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x100000UL Blocksize.BS_512 true
+        str.BAT.SectorBitmap.[0] <- {
+            str.BAT.SectorBitmap.[0] with
+                SBState = BatEntryStateSB.SectorBitmapNotPresent;
+        }
+        let r = Assert.Throws<VhdxMediaException>( fun _ ->
+            VhdxWriter.ClearUnreferencedSB str ( Dictionary< SEC4K_T, ArraySegment<byte> >() )
+        )
+        Assert.StartsWith( "Invalid sector bitmap allocation", r.Message )
+
+    [<Fact>]
+    member _.ClearUnreferencedSB_Fail_004() =
+        let str = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x100000UL Blocksize.BS_512 true
+        str.BAT.SectorBitmap.[0] <- {
+            str.BAT.SectorBitmap.[0] with
+                Bitmap = Array.zeroCreate<byte> 0x200000;
+        }
+        let r = Assert.Throws<VhdxMediaException>( fun _ ->
+            VhdxWriter.ClearUnreferencedSB str ( Dictionary< SEC4K_T, ArraySegment<byte> >() )
+        )
+        Assert.StartsWith( "Invalid sector bitmap allocation", r.Message )
+
+    [<Fact>]
+    member _.ClearUnreferencedSB_Fail_005() =
+        let str = VhdxTestFunc.GenStructures 0x100000u 0x1000000u 0x13C000000UL Blocksize.BS_512 true
+        let str2 = {
+            str with
+                VDI.PayloadBlockSize = 0xD00000u;   // 13MB
+        }
+        for i = 0 to 314 do
+            str2.BAT.Payloads.[i] <- {
+                str2.BAT.Payloads.[i] with
+                    State = BatEntryStatePB.PayloadPartiallyPresent;
+            }
+        let r = Assert.Throws<VhdxMediaException>( fun _ ->
+            VhdxWriter.ClearUnreferencedSB str2 ( Dictionary< SEC4K_T, ArraySegment<byte> >() )
+        )
+        Assert.StartsWith( "Unexpected sector bitmap length", r.Message )
+
+    static member m_ClearUnreferencedSB_001_data : obj[][] = [|
+
+        [| BatEntryStatePB.PayloadNotPresent;       0x00uy; 0x00uy; false; |]
+        [| BatEntryStatePB.PayloadNotPresent;       0xFFuy; 0x00uy; true;  |]
+        [| BatEntryStatePB.PayloadUndefined;        0x00uy; 0x00uy; false; |]
+        [| BatEntryStatePB.PayloadUndefined;        0xFFuy; 0x00uy; true;  |]
+        [| BatEntryStatePB.PayloadZero;             0x00uy; 0xFFuy; true;  |]
+        [| BatEntryStatePB.PayloadZero;             0xFFuy; 0xFFuy; false; |]
+        [| BatEntryStatePB.PayloadUnapped;          0x00uy; 0x00uy; false; |]
+        [| BatEntryStatePB.PayloadUnapped;          0xFFuy; 0x00uy; true;  |]
+        [| BatEntryStatePB.PayloadFullyPresent;     0x00uy; 0xFFuy; true;  |]
+        [| BatEntryStatePB.PayloadFullyPresent;     0xFFuy; 0xFFuy; false; |]
+        [| BatEntryStatePB.PayloadPartiallyPresent; 0x00uy; 0x00uy; false; |]
+        [| BatEntryStatePB.PayloadPartiallyPresent; 0xFFuy; 0xFFuy; false; |]
+    |]
+
+    [<Theory>]
+    [<MemberData( "m_ClearUnreferencedSB_001_data" )>]
+    member _.ClearUnreferencedSB_001 ( pbs : BatEntryStatePB ) ( initsb : byte ) ( expsb : byte ) ( upflg : bool ) =
+        let str = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x100000UL Blocksize.BS_512 true
+        str.BAT.Payloads.[0] <- {
+            str.BAT.Payloads.[0] with
+                State = pbs;
+        }
+        for j = 0 to 255 do
+            str.BAT.SectorBitmap.[0].Bitmap.[j] <- initsb
+
+        let d = Dictionary< SEC4K_T, ArraySegment<byte> >()
+        VhdxWriter.ClearUnreferencedSB str d
+
+        if upflg then
+            Assert.StrictEqual( 1, d.Count )
+            let sb4k = str.BAT.SectorBitmap.[0].FileOffset / 4096UL |> sec4k_me.ofUInt64
+            Assert.StrictEqual( ArraySegment( str.BAT.SectorBitmap.[0].Bitmap, 0, 4096 ),  d.[ sb4k ] )
+        else
+            Assert.Empty d
+
+        for j = 0 to 255 do
+            Assert.StrictEqual( expsb, str.BAT.SectorBitmap.[0].Bitmap.[j] )
+
+    [<Fact>]
+    member _.ClearUnreferencedSB_002() =
+        let str = VhdxTestFunc.GenStructures 0x100000u 0x1000000u 0x101000000UL Blocksize.BS_512 true
+
+        Assert.StrictEqual( 257, str.BAT.Payloads.Length )
+        for i = 0 to 256 do
+            str.BAT.Payloads.[i] <- {
+                str.BAT.Payloads.[i] with
+                    State =
+                        if i < 255 then
+                            BatEntryStatePB.PayloadPartiallyPresent
+                        else
+                            BatEntryStatePB.PayloadFullyPresent;
+            }
+
+        let d = Dictionary< SEC4K_T, ArraySegment<byte> >()
+        VhdxWriter.ClearUnreferencedSB str d
+
+        Assert.StrictEqual( 2, d.Count )
+        let sb4k1 = ( str.BAT.SectorBitmap.[0].FileOffset / 4096UL + 255UL ) |> sec4k_me.ofUInt64
+        Assert.StrictEqual( ArraySegment( str.BAT.SectorBitmap.[0].Bitmap, 1044480, 4096 ),  d.[ sb4k1 ] )
+        for i = 1044480 to 1044480 + 4095 do
+            Assert.StrictEqual( 0xFFuy, str.BAT.SectorBitmap.[0].Bitmap.[i] )
+        
+        let sb4k2 = ( str.BAT.SectorBitmap.[1].FileOffset / 4096UL ) |> sec4k_me.ofUInt64
+        Assert.StrictEqual( ArraySegment( str.BAT.SectorBitmap.[1].Bitmap, 0, 4096 ),  d.[ sb4k2 ] )
+        for i = 0 to 4095 do
+            Assert.StrictEqual( 0xFFuy, str.BAT.SectorBitmap.[1].Bitmap.[i] )
+
+
     [<Theory>]
     [<InlineData( 0x2000000000UL,       0x01UL,               0x400000000000UL, 512 )>]
     [<InlineData( 0x00UL,               0x2000000001UL,       0x400000000000UL, 512 )>]

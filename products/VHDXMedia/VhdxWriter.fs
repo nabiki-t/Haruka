@@ -387,6 +387,73 @@ type VhdxWriter() =
             true
 
     /// <summary>
+    ///  Set an appropriate value for sector bitmaps that are not referenced.
+    /// </summary>
+    /// <param name="structures">
+    ///  VHDX structures data. The value of BAT is updated.
+    /// </param>
+    /// <param name="updatedSB4K">
+    ///  Sector bitmap update information.
+    /// </param>
+    /// <remarks>
+    ///  When a payload block is allocated and becomes Partially Present, 
+    ///  the sector bitmap values ​​are initialized beforehand so that they can be referenced.
+    /// </remarks>
+    static member ClearUnreferencedSB ( structures : VhdxStructures ) ( updatedSB4K : Dictionary< SEC4K_T, ArraySegment<byte> > ) : unit =
+
+        if not structures.VDI.HasParent then
+            raise <| VhdxMediaException( "The sector bitmap cannot be updated unless it is a differencing VHDX file." )
+        let pbBlkCnt = Functions.CalcBlockCount64 ( uint64 structures.VDI.PayloadBlockSize ) structures.VDI.LogicalSectorSize
+        let sbByteCntInPB = ( uint64 pbBlkCnt ) / 8UL |> int32
+        
+        let bat = structures.BAT
+        for i = 0 to bat.Payloads.Length - 1 do
+            let sbval1 =
+                match  bat.Payloads.[i].State with
+                | PayloadNotPresent
+                | PayloadUndefined
+                | PayloadUnapped ->
+                    ValueSome 0x00uy
+                | PayloadZero
+                | PayloadFullyPresent ->
+                    ValueSome 0xFFuy
+                | PayloadPartiallyPresent ->
+                    // If the payload block is partially present, 
+                    // the sector bitmap should not be updated.
+                    ValueNone
+
+            match sbval1 with
+            | ValueNone ->
+                ()  // Skip current payload block.
+            | ValueSome( sbval2 ) ->
+                // Since the payload block length is at least 1MB,
+                // there will be no fractional values.
+                let lba = ( uint64 i ) * pbBlkCnt
+                let struct( sbIdx, bytePos, _ ) = VhdxCommons.LBAtoSectorBitmapIndex lba structures
+
+                // Note that the sector bitmap area corresponding to a single payload block is
+                // always contained within a single sector bitmap.
+                for j = 0 to sbByteCntInPB - 1 do
+                    let bp = ( int32 bytePos ) + j
+
+                    if sbIdx >= uint32 bat.SectorBitmap.Length then
+                        raise <| VhdxMediaException( "An unexpected lack of sector bitmaps has occurred." )
+                    let sbEntry = bat.SectorBitmap.[ int32 sbIdx ]
+                    if sbEntry.SBState <> BatEntryStateSB.SectorBitmapPresent || sbEntry.Bitmap.Length <> 0x100000 then
+                        raise <| VhdxMediaException( "Invalid sector bitmap allocation." )
+                    if bp >= sbEntry.Bitmap.Length then
+                        raise <| VhdxMediaException( "Unexpected sector bitmap length." )
+
+                    if sbEntry.Bitmap.[bp] <> sbval2 then
+                        sbEntry.Bitmap.[bp] <- sbval2
+
+                        // Record information on updated 4K sectors.
+                        let sbFileOffset = sbEntry.FileOffset
+                        let sec4k = ( sbFileOffset + ( uint64 bp ) ) / 4096UL
+                        let asoffset = sec4k * 4096UL - sbFileOffset |> int
+                        updatedSB4K.TryAdd( sec4k_me.ofUInt64 sec4k, ArraySegment( sbEntry.Bitmap, asoffset, 4096 ) ) |> ignore
+
+    /// <summary>
     ///  Write PayloadBATEntry data to the buffer
     /// </summary>
     /// <param name="buf">

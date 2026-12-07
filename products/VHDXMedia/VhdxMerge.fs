@@ -444,11 +444,25 @@ type VhdxMerge() =
                 else
                     Task.FromResult mstr.LoadedVarHeader
 
+            // Clear the sector bitmap values.
+            let! verhd2 = task {
+                let updatedSB4K = Dictionary< SEC4K_T, ArraySegment<byte> >()
+                VhdxWriter.ClearUnreferencedSB mstr updatedSB4K
+                if updatedSB4K.Count > 0 then
+                    let updated4KSecsForSB =
+                        updatedSB4K
+                        |> Seq.map ( fun itr -> struct( itr.Key, itr.Value ) )
+                        |> Seq.toArray
+                    return! VhdxWriter.WriteUpdatedSB mfa mstr verhd1 updated4KSecsForSB
+                else
+                    return verhd1
+            }
+
             // Update FileWriteGuid and DataWriteGuid
-            let! verhd2 = VhdxCommons.UpdateFileWriteGuidAndDataWriteGuid mfa mstr verhd1
+            let! verhd3 = VhdxCommons.UpdateFileWriteGuidAndDataWriteGuid mfa mstr verhd2
 
             // Allocate area and copy data
-            let ps = PseudoSeqStat< ( BLKCNT64_T * VhdxMutableHeader ), VhdxMutableHeader >( ( blkcnt_me.zero64, verhd2 ) )
+            let ps = PseudoSeqStat< ( BLKCNT64_T * VhdxMutableHeader ), VhdxMutableHeader >( ( blkcnt_me.zero64, verhd3 ) )
             for ( lba, verhd4 ) in ps do
                 let requiredFileSize, updatedPB4K, nextLba =
                     VhdxMerge.UpdateBATForDeleteRoot dstr mstr mfa.FileSize lba updateLbaBuf
@@ -466,10 +480,10 @@ type VhdxMerge() =
                     ps.Continue( nextLba, verhd5 )
                 else
                     ps.Break( verhd5 )
-            let verhd3 = ps.LastValue |> _.Value
+            let verhd6 = ps.LastValue |> _.Value
 
             // Convert PayloadPartiallyPresent payload block to PayloadFullyPresent.
-            let! verhd6 = VhdxMerge.FillPartiallyPayload mfa mstr verhd3
+            let! verhd7 = VhdxMerge.FillPartiallyPayload mfa mstr verhd6
 
             // Update parent locator.
             let structures2 = {
@@ -477,11 +491,11 @@ type VhdxMerge() =
                     VDI.ParentLocator = Map.empty;
                     VDI.HasParent = false;
             }
-            let verhd7 = {
-                verhd6 with
-                    SequenceNumber = verhd6.SequenceNumber + 2UL;
+            let verhd8 = {
+                verhd7 with
+                    SequenceNumber = verhd7.SequenceNumber + 2UL;
             }
-            let! _ = VhdxMerge.UpdateMetadata mfa structures2 verhd7
+            let! _ = VhdxMerge.UpdateMetadata mfa structures2 verhd8
             ()
         }
 
@@ -706,7 +720,7 @@ type VhdxMerge() =
     /// </param>
     static member MergeIntermediate ( structures : ( FileAccessor * VhdxStructures )[] ) ( delidx : int32 ) : Task =
         task {
-            if structures.Length < 2 then
+            if structures.Length < 3 then
                 raise <| VhdxMediaException( "The VHDX file to be deleted does not exist." )
             if delidx <= 0 || structures.Length - 1 <= delidx then
                 raise <| VhdxMediaException( "Out of range delidx value." )
@@ -729,11 +743,25 @@ type VhdxMerge() =
                 else
                     Task.FromResult mstr.LoadedVarHeader
 
+            // Clear the sector bitmap values.
+            let! verhd2 = task {
+                let updatedSB4K = Dictionary< SEC4K_T, ArraySegment<byte> >()
+                VhdxWriter.ClearUnreferencedSB mstr updatedSB4K
+                if updatedSB4K.Count > 0 then
+                    let updated4KSecsForSB =
+                        updatedSB4K
+                        |> Seq.map ( fun itr -> struct( itr.Key, itr.Value ) )
+                        |> Seq.toArray
+                    return! VhdxWriter.WriteUpdatedSB mfa mstr verhd1 updated4KSecsForSB
+                else
+                    return verhd1
+            }
+
             // Update FileWriteGuid and DataWriteGuid
-            let! verhd2 = VhdxCommons.UpdateFileWriteGuidAndDataWriteGuid mfa mstr verhd1
+            let! verhd3 = VhdxCommons.UpdateFileWriteGuidAndDataWriteGuid mfa mstr verhd2
 
             // Allocate area and copy data
-            let ps = PseudoSeqStat< ( BLKCNT64_T * VhdxMutableHeader ), VhdxMutableHeader >( ( blkcnt_me.zero64, verhd2 ) )
+            let ps = PseudoSeqStat< ( BLKCNT64_T * VhdxMutableHeader ), VhdxMutableHeader >( ( blkcnt_me.zero64, verhd3 ) )
             for ( lba, verhd4 ) in ps do
                 let requiredFileSize, updatedPB4K, updatedSB4K, nextLba =
                     VhdxMerge.UpdateBATForMergeIntermediate dstr mstr mfa.FileSize lba updateLbaBuf
@@ -758,18 +786,18 @@ type VhdxMerge() =
                     ps.Continue( nextLba, verhd6 )
                 else
                     ps.Break( verhd6 )
-            let verhd3 = ps.LastValue |> _.Value
+            let verhd7 = ps.LastValue |> _.Value
 
             // Update parent locator.
             let structures2 = {
                 mstr with
                     VDI.ParentLocator = dstr.VDI.ParentLocator;
             }
-            let verhd4 = {
-                verhd3 with
-                    SequenceNumber = verhd3.SequenceNumber + 2UL;
+            let verhd8 = {
+                verhd7 with
+                    SequenceNumber = verhd7.SequenceNumber + 2UL;
             }
-            let! _ = VhdxMerge.UpdateMetadata mfa structures2 verhd4
+            let! _ = VhdxMerge.UpdateMetadata mfa structures2 verhd8
             ()
         }
 
