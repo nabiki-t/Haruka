@@ -1167,3 +1167,58 @@ type VhdxMerge1_Test () =
                 GlbFunc.DeleteFile pRndFileName
                 GlbFunc.DeleteFile cRndFileName
         } )
+
+    static member m_DeleteRoot_004_data : obj[][] = [|
+        [| BatEntryStatePB.PayloadNotPresent;       0xA5uy; 0; |];
+        [| BatEntryStatePB.PayloadUndefined;        0xA5uy; 0; |];
+        [| BatEntryStatePB.PayloadUnapped;          0xA5uy; 0; |];
+        [| BatEntryStatePB.PayloadZero;             0xA5uy; 1; |];
+        [| BatEntryStatePB.PayloadFullyPresent;     0xA5uy; 1; |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; 0x00uy; 0; |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; 0xFFuy; 1; |];
+    |]
+
+    [<Theory>]
+    [<MemberData( "m_DeleteRoot_004_data" )>]
+    member _.DeleteRoot_004 ( childState : BatEntryStatePB ) ( childsb : byte ) ( expdata : int32 ) =
+        VhdxTestFunc.CreateDifferencingVHDXFileAndTest 0x100000UL Blocksize.BS_512 0x100000u 0x100000u ( fun pfa cfa -> task {
+            let pRndFileName = Path.GetTempFileName()
+            let cRndFileName = Path.GetTempFileName()
+            try
+                // Write random numbers to the child VHDX file.
+                GlbFunc.CreateRandomFile cRndFileName 0x100000L
+                do! VhdxWriter.Write cfa cRndFileName blkcnt_me.zero64
+
+                // Update the pyalod status and sector bitmap value.
+                let! cstr = VhdxReader.ReadVhdx cfa
+                cstr.BAT.Payloads.[0] <- { cstr.BAT.Payloads.[0] with State = childState }
+                Array.fill cstr.BAT.SectorBitmap.[0].Bitmap 0 256 childsb
+                let bmp4ksec = cstr.BAT.SectorBitmap.[0].FileOffset / 4096UL |> sec4k_me.ofUInt64
+                let! _ = VhdxWriter.WriteUpdatedSB cfa cstr cstr.LoadedVarHeader [| struct( bmp4ksec, ArraySegment( cstr.BAT.SectorBitmap.[0].Bitmap, 0, 4096 ) ) |]
+                let! _ = VhdxWriter.WriteUpdatedBAT cfa cstr cstr.LoadedVarHeader [| sec4k_me.ofUInt64( cstr.BAT.BATRegionOffset / 4096UL ) |] cfa.FileSize
+
+                // Write random numbers to the parent VHDX file.
+                GlbFunc.CreateRandomFile pRndFileName 0x100000L
+                do! VhdxWriter.Write pfa pRndFileName blkcnt_me.zero64
+                let! pstr3 = VhdxReader.ReadVhdx pfa
+                Assert.StrictEqual( BatEntryStatePB.PayloadFullyPresent, pstr3.BAT.Payloads.[0].State )
+
+                let! cstr2 = VhdxReader.ReadVhdx cfa
+                do! VhdxMerge.DeleteRoot [| ( pfa, pstr3 ); ( cfa, cstr2 ) |]
+
+                let resultData = Array.init 0x100000 ( fun i -> 0uy )
+                do! cfa.ReadArray cstr.BAT.Payloads.[0].FileOffset resultData   // If the payload is NotPresent, the file offset cannot be obtained, so the old cstr is referenced.
+                let expData =
+                    match expdata with
+                    | 0 ->
+                        File.ReadAllBytes pRndFileName
+                    | 1 ->
+                        File.ReadAllBytes cRndFileName
+                    | _ ->
+                        Array.zeroCreate<byte> 0x100000
+                Assert.True(( expData = resultData ))
+
+            finally
+                GlbFunc.DeleteFile pRndFileName
+                GlbFunc.DeleteFile cRndFileName
+        } )

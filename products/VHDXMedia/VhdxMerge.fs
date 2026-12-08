@@ -814,7 +814,10 @@ type VhdxMerge() =
         task {
             let! structures = VhdxReader.ReadAllStructures childvhdx
 
-            // Leaf-node descendants cannot be deleted (simply deleting the files is sufficient).
+            if structures.Length < 2 then
+                raise <| VhdxMediaException( "There are no VHDX files to merge." )
+            if ancestor < 0 || ancestor >= structures.Length then
+                raise <| VhdxMediaException( "The index of the VHDX file to be merged is out of range." )
             if ancestor = structures.Length - 1 then
                 raise <| VhdxMediaException( "Leaf nodes cannot be deleted." )
 
@@ -823,8 +826,8 @@ type VhdxMerge() =
             else
                 do! VhdxMerge.MergeIntermediate structures ancestor
 
-            for ( fa, _ ) in structures do
-                fa.Close()
+            // Close all files.
+            structures |> Array.iter ( fst >> _.Close() )
 
             // Delete specified file.
             let delTargetFA = structures.[ ancestor ] |> fst

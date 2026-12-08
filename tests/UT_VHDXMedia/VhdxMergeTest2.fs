@@ -657,3 +657,90 @@ type VhdxMerge2_Test () =
                 GlbFunc.DeleteFile pRndFileName
                 GlbFunc.DeleteFile cRndFileName
         } )
+
+    static member m_MergeIntermediate_004_data : obj[][] = [|
+        [| BatEntryStatePB.PayloadNotPresent;       0xA5uy; 0; 0xFFuy; |];
+        [| BatEntryStatePB.PayloadUndefined;        0xA5uy; 0; 0xFFuy; |];
+        [| BatEntryStatePB.PayloadUnapped;          0xA5uy; 0; 0xFFuy; |];
+        [| BatEntryStatePB.PayloadZero;             0xA5uy; 1; 0xFFuy; |];
+        [| BatEntryStatePB.PayloadFullyPresent;     0xA5uy; 1; 0xFFuy; |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; 0x00uy; 0; 0xFFuy; |];
+        [| BatEntryStatePB.PayloadPartiallyPresent; 0xFFuy; 1; 0xFFuy; |];
+    |]
+
+    [<Theory>]
+    [<MemberData( "m_MergeIntermediate_004_data" )>]
+    member _.MergeIntermediate_004 ( childState : BatEntryStatePB ) ( childsb : byte ) ( expdata : int32 ) ( expsb : byte ) =
+
+        VhdxTestFunc.CreateManyDifferencingVHDXFileAndTest 0x100000UL Blocksize.BS_512 [| 0x100000u; 0x100000u; 0x100000u; |] ( fun vfa -> task {
+            let rfa = vfa.[0]
+            let pfa = vfa.[1]
+            let cfa = vfa.[2]
+
+            let pRndFileName = Path.GetTempFileName()
+            let cRndFileName = Path.GetTempFileName()
+            try
+                // Write random numbers to the child VHDX file.
+                GlbFunc.CreateRandomFile cRndFileName 0x100000L
+                do! VhdxWriter.Write cfa cRndFileName blkcnt_me.zero64
+
+                // Update the pyalod status and sector bitmap value.
+                let! cstr = VhdxReader.ReadVhdx cfa
+                cstr.BAT.Payloads.[0] <- { cstr.BAT.Payloads.[0] with State = childState }
+                Array.fill cstr.BAT.SectorBitmap.[0].Bitmap 0 256 childsb
+                let bmp4ksec = cstr.BAT.SectorBitmap.[0].FileOffset / 4096UL |> sec4k_me.ofUInt64
+                let! _ = VhdxWriter.WriteUpdatedSB cfa cstr cstr.LoadedVarHeader [| struct( bmp4ksec, ArraySegment( cstr.BAT.SectorBitmap.[0].Bitmap, 0, 4096 ) ) |]
+                let! _ = VhdxWriter.WriteUpdatedBAT cfa cstr cstr.LoadedVarHeader [| sec4k_me.ofUInt64( cstr.BAT.BATRegionOffset / 4096UL ) |] cfa.FileSize
+
+                // Write random numbers to the parent VHDX file.
+                GlbFunc.CreateRandomFile pRndFileName 0x100000L
+                do! VhdxWriter.Write pfa pRndFileName blkcnt_me.zero64
+                let! pstr1 = VhdxReader.ReadVhdx pfa
+                Assert.StrictEqual( BatEntryStatePB.PayloadFullyPresent, pstr1.BAT.Payloads.[0].State )
+
+                let! rstr = VhdxReader.ReadVhdx rfa
+                let! pstr2 = VhdxReader.ReadVhdx pfa
+                let! cstr2 = VhdxReader.ReadVhdx cfa
+                do! VhdxMerge.MergeIntermediate [| ( rfa, rstr ); ( pfa, pstr2 ); ( cfa, cstr2 ) |] 1
+
+                let resultData = Array.init 0x100000 ( fun i -> 0uy )
+                do! cfa.ReadArray cstr.BAT.Payloads.[0].FileOffset resultData   // If the payload is NotPresent, the file offset cannot be obtained, so the old cstr is referenced.
+                let expData =
+                    match expdata with
+                    | 0 ->
+                        File.ReadAllBytes pRndFileName
+                    | 1 ->
+                        File.ReadAllBytes cRndFileName
+                    | _ ->
+                        Array.zeroCreate<byte> 0x100000
+                Assert.True(( expData = resultData ))
+
+                let! cstr3 = VhdxReader.ReadVhdx cfa
+                for i = 0 to 255 do
+                    Assert.StrictEqual( expsb, cstr3.BAT.SectorBitmap.[0].Bitmap.[i] )
+
+            finally
+                GlbFunc.DeleteFile pRndFileName
+                GlbFunc.DeleteFile cRndFileName
+        } )
+
+    [<Fact>]
+    member _.Merge_Fail_001 () =
+        VhdxTestFunc.CreateDynamicVHDXFileAndTest ( fun fa -> task {
+            let! r = Assert.ThrowsAsync<VhdxMediaException>( fun _ -> task {
+                do! VhdxMerge.Merge fa 0
+            } )
+            Assert.StartsWith( "There are no VHDX files to merge", r.Message )
+        } )
+
+    [<Theory>]
+    [<InlineData( -1, "The index of the VHDX file to be merged is out of range" )>]
+    [<InlineData( 1, "Leaf nodes cannot be deleted" )>]
+    [<InlineData( 2, "The index of the VHDX file to be merged is out of range" )>]
+    member _.Merge_Fail_002 ( idx : int32 ) ( expmsg : string ) =
+        VhdxTestFunc.CreateDifferencingVHDXFileAndTest 0x100000UL Blocksize.BS_512 0x100000u 0x100000u ( fun pfa cfa -> task {
+            let! r = Assert.ThrowsAsync<VhdxMediaException>( fun _ -> task {
+                do! VhdxMerge.Merge cfa idx
+            } )
+            Assert.StartsWith( expmsg, r.Message )
+        } )
