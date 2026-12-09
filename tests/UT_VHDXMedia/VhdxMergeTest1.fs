@@ -29,7 +29,7 @@ open Haruka.Test
 //=============================================================================
 // Class implementation
 
-type VhdxMerge1_Test () =
+type VhdxMerge_Test1 () =
 
     [<Theory>]
     [<InlineData( 0x100000UL, 0x200000UL, 0UL,                  0x801u, "The source region is outside the bounds of the media" )>]

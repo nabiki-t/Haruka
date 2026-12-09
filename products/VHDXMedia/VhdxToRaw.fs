@@ -25,13 +25,33 @@ open Haruka.Commons
 /// Convert VHDX file to raw file.
 type VhdxToRaw() =
 
+    /// <summary>
+    ///  Output the values ​​of a byte array in hexadecimal notation.
+    /// </summary>
+    /// <param name="outfile">
+    ///  THe output file stream.
+    /// </param>
+    /// <param name="v">
+    ///  Bytes data.
+    /// </param>
+    /// <param name="digits">
+    ///  Specify the number of digits after which a line break should be inserted.
+    /// </param>
+    /// <param name="n">
+    ///  Specify the digit position from which to begin output.
+    /// </param>
     static member OutputByHexdump ( outfile : FileStream ) ( v : byte[] ) ( digits : uint64 ) ( n : uint64 ) : unit =
+        if digits = 0UL then
+            raise ( ArgumentOutOfRangeException( "digits", "The number of digits must be greater than zero" ) )
+
         let sb = StringBuilder()
         for i = 0 to v.Length - 1 do
             let p = uint64 i + n
             let f = p % digits
             if f = 0UL then
                 sb.AppendFormat( "{0:X16}  {1:X2} ", p, v.[i] ) |> ignore
+                if digits = 1UL then
+                    sb.Append( Environment.NewLine ) |> ignore
             elif f = digits - 1UL then
                 sb.AppendFormat( "{0:X2}{1}", v.[i], Environment.NewLine ) |> ignore
             else

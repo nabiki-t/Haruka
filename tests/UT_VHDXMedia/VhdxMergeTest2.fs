@@ -29,7 +29,7 @@ open Haruka.Test
 //=============================================================================
 // Class implementation
 
-type VhdxMerge2_Test () =
+type VhdxMerge_Test2 () =
 
     static member m_UpdateBATForMergeIntermediate_Fail_001_data : obj[][] = [|
         [| 0; Blocksize.BS_512; Blocksize.BS_512; 0x100000UL; 0x100000UL; "updateLbaBuf must not be empty" |];
@@ -744,3 +744,121 @@ type VhdxMerge2_Test () =
             } )
             Assert.StartsWith( expmsg, r.Message )
         } )
+
+    [<Fact>]
+    member _.Merge_001 () =
+        task {
+            let rVhdxFileName = Path.GetTempFileName()
+            let rRndFileName = Path.GetTempFileName()
+            let pVhdxFileName = Path.GetTempFileName()
+            let pRndFileName = Path.GetTempFileName()
+            let cVhdxFileName = Path.GetTempFileName()
+            let cRndFileName = Path.GetTempFileName()
+
+            let rfa = FileAccessor( rVhdxFileName, 1u, false )
+            let pfa = FileAccessor( pVhdxFileName, 1u, false )
+            let cfa = FileAccessor( cVhdxFileName, 1u, false )
+
+            do! VhdxCreator.Create None rfa 0x100000u 0x100000u false 0x300000UL Blocksize.BS_512
+            GlbFunc.CreateRandomFile rRndFileName 0x100000L
+            do! VhdxWriter.Write rfa rRndFileName blkcnt_me.zero64
+
+            do! VhdxCreator.Create ( Some rfa ) pfa 0x100000u 0x100000u false 0x300000UL Blocksize.BS_512
+            GlbFunc.CreateRandomFile pRndFileName 0x100000L
+            do! VhdxWriter.Write pfa pRndFileName ( blkcnt_me.ofUInt64 ( 0x100000UL / 512UL ) )
+
+            do! VhdxCreator.Create ( Some pfa ) cfa 0x100000u 0x100000u false 0x300000UL Blocksize.BS_512
+            GlbFunc.CreateRandomFile cRndFileName 0x100000L
+            do! VhdxWriter.Write cfa cRndFileName ( blkcnt_me.ofUInt64 ( 0x200000UL / 512UL ) )
+
+            rfa.Close()
+            pfa.Close()
+
+            do! VhdxMerge.Merge cfa 0
+
+            Assert.False ( File.Exists rVhdxFileName )
+            Assert.True ( File.Exists pVhdxFileName )
+            Assert.True ( File.Exists cVhdxFileName )
+
+            let pfa2 = FileAccessor( pVhdxFileName, 1u, false )
+            let! pStr = VhdxReader.ReadVhdx pfa2
+            let rWoteData = File.ReadAllBytes rRndFileName
+            let pWoteData = File.ReadAllBytes pRndFileName
+            let pResult1 = Array.zeroCreate<byte> 0x100000
+            let pResult2 = Array.zeroCreate<byte> 0x100000
+            do! pfa2.ReadArray ( pStr.BAT.Payloads.[0].FileOffset ) pResult1
+            do! pfa2.ReadArray ( pStr.BAT.Payloads.[1].FileOffset ) pResult2
+            pfa2.Close()
+
+            Assert.True(( pResult1 = rWoteData ))
+            Assert.True(( pResult2 = pWoteData ))
+
+            Assert.False pStr.VDI.HasParent
+            Assert.Empty pStr.VDI.ParentLocator
+
+            GlbFunc.DeleteFile rVhdxFileName
+            GlbFunc.DeleteFile rRndFileName
+            GlbFunc.DeleteFile pVhdxFileName
+            GlbFunc.DeleteFile pRndFileName
+            GlbFunc.DeleteFile cVhdxFileName
+            GlbFunc.DeleteFile cRndFileName
+        }
+
+    [<Fact>]
+    member _.Merge_002 () =
+        task {
+            let rVhdxFileName = Path.GetTempFileName()
+            let rRndFileName = Path.GetTempFileName()
+            let pVhdxFileName = Path.GetTempFileName()
+            let pRndFileName = Path.GetTempFileName()
+            let cVhdxFileName = Path.GetTempFileName()
+            let cRndFileName = Path.GetTempFileName()
+
+            let rfa = FileAccessor( rVhdxFileName, 1u, false )
+            let pfa = FileAccessor( pVhdxFileName, 1u, false )
+            let cfa = FileAccessor( cVhdxFileName, 1u, false )
+
+            do! VhdxCreator.Create None rfa 0x100000u 0x100000u false 0x300000UL Blocksize.BS_512
+            GlbFunc.CreateRandomFile rRndFileName 0x100000L
+            do! VhdxWriter.Write rfa rRndFileName blkcnt_me.zero64
+
+            do! VhdxCreator.Create ( Some rfa ) pfa 0x100000u 0x100000u false 0x300000UL Blocksize.BS_512
+            GlbFunc.CreateRandomFile pRndFileName 0x100000L
+            do! VhdxWriter.Write pfa pRndFileName ( blkcnt_me.ofUInt64 ( 0x100000UL / 512UL ) )
+
+            do! VhdxCreator.Create ( Some pfa ) cfa 0x100000u 0x100000u false 0x300000UL Blocksize.BS_512
+            GlbFunc.CreateRandomFile cRndFileName 0x100000L
+            do! VhdxWriter.Write cfa cRndFileName ( blkcnt_me.ofUInt64 ( 0x200000UL / 512UL ) )
+
+            rfa.Close()
+            pfa.Close()
+
+            do! VhdxMerge.Merge cfa 1
+
+            Assert.True ( File.Exists rVhdxFileName )
+            Assert.False ( File.Exists pVhdxFileName )
+            Assert.True ( File.Exists cVhdxFileName )
+
+            let cfa2 = FileAccessor( cVhdxFileName, 1u, false )
+            let! cStr = VhdxReader.ReadVhdx cfa2
+            let pWoteData = File.ReadAllBytes pRndFileName
+            let cWoteData = File.ReadAllBytes cRndFileName
+            let cResult1 = Array.zeroCreate<byte> 0x100000
+            let cResult2 = Array.zeroCreate<byte> 0x100000
+            do! cfa2.ReadArray ( cStr.BAT.Payloads.[1].FileOffset ) cResult1
+            do! cfa2.ReadArray ( cStr.BAT.Payloads.[2].FileOffset ) cResult2
+            cfa2.Close()
+
+            Assert.True(( cResult1 = pWoteData ))
+            Assert.True(( cResult2 = cWoteData ))
+
+            Assert.True cStr.VDI.HasParent
+            Assert.EndsWith( rfa.FileName, cStr.VDI.ParentLocator.["absolute_win32_path"] )
+
+            GlbFunc.DeleteFile rVhdxFileName
+            GlbFunc.DeleteFile rRndFileName
+            GlbFunc.DeleteFile pVhdxFileName
+            GlbFunc.DeleteFile pRndFileName
+            GlbFunc.DeleteFile cVhdxFileName
+            GlbFunc.DeleteFile cRndFileName
+        }

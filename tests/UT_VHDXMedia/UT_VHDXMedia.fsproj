@@ -30,6 +30,7 @@
     <Compile Include="VhdxWriterTest.fs" />
     <Compile Include="VhdxMergeTest1.fs" />
     <Compile Include="VhdxMergeTest2.fs" />
+    <Compile Include="VhdxToRawTest.fs" />
     <Compile Include="main.fs" />
   </ItemGroup>
 
