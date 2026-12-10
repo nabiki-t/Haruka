@@ -88,7 +88,6 @@ type VhdxToRaw() =
             let hasParent = curstr.VDI.HasParent
             let pbBlockSize = curstr.VDI.PayloadBlockSize
             let blockSize = curstr.VDI.LogicalSectorSize |> Blocksize.toUInt32
-            let zeroBuffer = Array.zeroCreate<byte>( int32 pbBlockSize )
             let readPBBuf = Array.zeroCreate<byte>( int32 pbBlockSize )
             let readSecBuf = Array.zeroCreate<byte>( blockSize |> int32 )
 
@@ -96,42 +95,45 @@ type VhdxToRaw() =
             let secCntInPB = pbBlockSize / ( blockSize ) |> int32
 
             for pbIdx = 0 to curstr.BAT.Payloads.Length - 1 do
-                let pbItr = curstr.BAT.Payloads.[ pbIdx ]
-                match pbItr.State with
-                | PayloadUndefined
-                | PayloadZero
-                | PayloadUnapped ->
-                    // Assume that all values ​​are 0.
-                    match hexdump with
-                    | Some x ->
-                        VhdxToRaw.OutputByHexdump outfile zeroBuffer x ( uint64 pbIdx * uint64 pbBlockSize )
-                    | None ->
-                        outfile.Write( zeroBuffer )
 
-                | PayloadFullyPresent ->
+                let pbItr = curstr.BAT.Payloads.[ pbIdx ]
+                if pbItr.State = BatEntryStatePB.PayloadFullyPresent then
+
                     // All data is recorded in the input file.
-                    do! vFiles.[cidx].ReadWithPseudoLimit curstr.LastFileSize_AtLoaded pbItr.FileOffset ( ArraySegment readPBBuf )
+                    do! vFiles.[cidx].ReadArrayWithPseudoLimit curstr.LastFileSize_AtLoaded pbItr.FileOffset readPBBuf
                     match hexdump with
                     | Some x ->
                         VhdxToRaw.OutputByHexdump outfile readPBBuf x ( uint64 pbIdx * uint64 pbBlockSize )
                     | None ->
                         outfile.Write( readPBBuf )
 
-                | PayloadNotPresent
-                | PayloadPartiallyPresent ->
+                elif pbItr.State = BatEntryStatePB.PayloadPartiallyPresent ||
+                        ( pbItr.State = BatEntryStatePB.PayloadNotPresent && hasParent ) then
+
                     // The sector bitmap needs to be inspected.
                     for secIdxInPB = 0 to secCntInPB - 1 do
                         let lba = uint64 ( pbIdx * secCntInPB + secIdxInPB ) |> blkcnt_me.ofUInt64
                         match VhdxCommons.ResolvLBA lba vMD with
                         | ValueSome( struct( fsidx2, fpos ) ) ->
-                            do! vFiles.[fsidx2].ReadWithPseudoLimit vMD.[fsidx2].LastFileSize_AtLoaded fpos ( ArraySegment readSecBuf )
+                            do! vFiles.[fsidx2].ReadArrayWithPseudoLimit vMD.[fsidx2].LastFileSize_AtLoaded fpos readSecBuf
                         | _ ->
-                            Array.fill readSecBuf 0 readSecBuf.Length 0uy
+                            Span( readSecBuf ).Clear()
                         match hexdump with
                         | Some x ->
                             VhdxToRaw.OutputByHexdump outfile readSecBuf x ( uint64 lba * uint64 blockSize )
                         | None ->
                             outfile.Write( readSecBuf )
+
+                else
+                    // Assume that all values ​​are 0.
+                    match hexdump with
+                    | Some x ->
+                        Span( readPBBuf ).Clear()
+                        VhdxToRaw.OutputByHexdump outfile readPBBuf x ( uint64 pbIdx * uint64 pbBlockSize )
+                    | None ->
+                        let nextPos = outfile.Position + ( int64 pbBlockSize )
+                        outfile.Seek( nextPos, SeekOrigin.Begin ) |> ignore
+                        outfile.SetLength nextPos
 
             vFiles |> Array.iter ( fun itr -> itr.Close() )
             outfile.Flush()

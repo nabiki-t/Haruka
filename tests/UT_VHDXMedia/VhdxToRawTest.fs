@@ -118,3 +118,44 @@ type VhdxToRaw_Test () =
             ) |> ignore
         finally
             File.Delete fname
+
+    [<Fact>]
+    member _.Convert_Fail_001 () =
+        task {
+            let fname = Path.GetTempFileName()
+            let outputPath = Path.GetTempFileName()
+            let fa = FileAccessor( fname, 1u, false )
+            try
+                let! r =
+                    Assert.ThrowsAsync<VhdxMediaException>( fun () -> task {
+                        do! VhdxToRaw.Convert fa outputPath None
+                    } )
+                Assert.StartsWith( "The VHDX file is too small", r.Message )
+                Assert.True( File.Exists outputPath )
+            finally
+                fa.Close()
+                GlbFunc.DeleteFile fname
+                GlbFunc.DeleteFile outputPath
+        }
+
+    [<Fact>]
+    member _.Convert_FullyPresent_Binary_001 () =
+        VhdxTestFunc.CreateDynamicVHDXFileAndTest( fun fa -> task {
+            let rawfname = Path.GetTempFileName()
+            let outputPath = Path.GetTempFileName()
+            try
+                let rawData = Array.init 0x100000 ( fun i -> byte ( i % 251 ) )
+                File.WriteAllBytes( rawfname, rawData )
+                File.WriteAllBytes( outputPath, Array.init 4096 ( fun _ -> 0xEEuy ) )
+
+                do! VhdxWriter.Write fa rawfname blkcnt_me.zero64
+                do! VhdxToRaw.Convert fa outputPath None
+
+                let output = File.ReadAllBytes outputPath
+                Assert.StrictEqual( 0x4000000, output.Length )
+                Assert.True( output.[ 0 .. 0xFFFFF ] = rawData )
+                Assert.All( output.[ 0x100000 .. ], fun b -> Assert.StrictEqual( 0uy, b ) )
+            finally
+                GlbFunc.DeleteFile rawfname
+                GlbFunc.DeleteFile outputPath
+        } )
