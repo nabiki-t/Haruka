@@ -163,9 +163,9 @@ type VhdxToRaw() =
             let rec loop ( pos : int64 ) =
                 if pos < fs1.Length then
                     let wlen = min 1048576L ( fs1.Length - pos ) |> int
-                    fs1.ReadExactly buf1
-                    fs2.ReadExactly buf2
-                    if buf1 <> buf2 then
+                    fs1.ReadExactly( buf1.AsSpan( 0, wlen ) )
+                    fs2.ReadExactly( buf2.AsSpan( 0, wlen ) )
+                    if not ( System.MemoryExtensions.SequenceEqual( buf1.AsSpan( 0, wlen ), buf2.AsSpan( 0, wlen ) ) ) then
                         false
                     else
                         loop ( pos + int64 wlen )
