@@ -211,7 +211,7 @@ type VhdxToRaw() =
                             | ValueSome ( struct( fileidx, offset ) ) ->
                                 do! vfiles.[ fileidx ].ReadWithPseudoLimit metadatas.[ fileidx ].LastFileSize_AtLoaded offset ( ArraySegment buf1 )
                             | ValueNone ->
-                                Array.fill buf1 0 sectorSize 0uy
+                                Span( buf1 ).Clear()
                             if buf1 <> buf2 then
                                 ps.Break cnt
                             else

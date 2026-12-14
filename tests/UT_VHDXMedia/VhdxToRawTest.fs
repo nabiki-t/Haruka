@@ -196,6 +196,7 @@ type VhdxToRaw_Test () =
                 else
                     Assert.All( resultData, fun b -> Assert.StrictEqual( 0uy, b ) )
             finally
+                fa.Close()
                 GlbFunc.DeleteFile fname
                 GlbFunc.DeleteFile rawfname
                 GlbFunc.DeleteFile outputfname
@@ -263,16 +264,14 @@ type VhdxToRaw_Test () =
             let cVhdxFileName = Path.GetTempFileName()
             let cRndFileName = Path.GetTempFileName()
             let outputfname = Path.GetTempFileName()
+            let rfa = FileAccessor( rVhdxFileName, 1u, false )
+            let pfa = FileAccessor( pVhdxFileName, 1u, false )
+            let cfa = FileAccessor( cVhdxFileName, 1u, false )
             try
-
-                let cfa = FileAccessor( cVhdxFileName, 1u, false )
-
                 // Create the root VHDX file.
-                let rfa = FileAccessor( rVhdxFileName, 1u, false )
                 do! VhdxCreator.Create None rfa 0x100000u 0x100000u false 0x100000UL Blocksize.BS_512
 
                 // Create the parent VHDX file and write random  data.
-                let pfa = FileAccessor( pVhdxFileName, 1u, false )
                 do! VhdxCreator.Create ( Some rfa ) pfa 0x100000u 0x100000u false 0x100000UL Blocksize.BS_512
                 GlbFunc.CreateRandomFile pRndFileName 0x100000L
                 do! VhdxWriter.Write pfa pRndFileName blkcnt_me.zero64
@@ -324,12 +323,15 @@ type VhdxToRaw_Test () =
                     let expData = Array.zeroCreate<byte> 0x100000
                     Assert.True(( expData = resultData ))
             finally
-            GlbFunc.DeleteFile rVhdxFileName
-            GlbFunc.DeleteFile pVhdxFileName
-            GlbFunc.DeleteFile pRndFileName
-            GlbFunc.DeleteFile cVhdxFileName
-            GlbFunc.DeleteFile cRndFileName
-            GlbFunc.DeleteFile outputfname
+                rfa.Close()
+                pfa.Close()
+                cfa.Close()
+                GlbFunc.DeleteFile rVhdxFileName
+                GlbFunc.DeleteFile pVhdxFileName
+                GlbFunc.DeleteFile pRndFileName
+                GlbFunc.DeleteFile cVhdxFileName
+                GlbFunc.DeleteFile cRndFileName
+                GlbFunc.DeleteFile outputfname
         }
 
     [<Fact>]
@@ -340,11 +342,11 @@ type VhdxToRaw_Test () =
             let cVhdxFileName = Path.GetTempFileName()
             let cRndFileName = Path.GetTempFileName()
             let outputfname = Path.GetTempFileName()
+            let pfa = FileAccessor( pVhdxFileName, 1u, false )
+            let cfa = FileAccessor( cVhdxFileName, 1u, false )
             try
-                let cfa = FileAccessor( cVhdxFileName, 1u, false )
 
                 // Create the parent VHDX file and write random  data.
-                let pfa = FileAccessor( pVhdxFileName, 1u, false )
                 do! VhdxCreator.Create None pfa 0x100000u 0x100000u false 0x100000UL Blocksize.BS_512
                 GlbFunc.CreateRandomFile pRndFileName 0x100000L
                 do! VhdxWriter.Write pfa pRndFileName blkcnt_me.zero64
@@ -382,11 +384,13 @@ type VhdxToRaw_Test () =
                             cRndData.[i]
                     Assert.StrictEqual( expv, resultData.[i] )
             finally
-            GlbFunc.DeleteFile pVhdxFileName
-            GlbFunc.DeleteFile pRndFileName
-            GlbFunc.DeleteFile cVhdxFileName
-            GlbFunc.DeleteFile cRndFileName
-            GlbFunc.DeleteFile outputfname
+                pfa.Close()
+                cfa.Close()
+                GlbFunc.DeleteFile pVhdxFileName
+                GlbFunc.DeleteFile pRndFileName
+                GlbFunc.DeleteFile cVhdxFileName
+                GlbFunc.DeleteFile cRndFileName
+                GlbFunc.DeleteFile outputfname
         }
 
     [<Fact>]
@@ -572,6 +576,72 @@ type VhdxToRaw_Test () =
                 GlbFunc.DeleteFile rawfname
                 GlbFunc.DeleteFile outputfname
                 GlbFunc.DeleteFile expfname
+        }
+
+    [<Fact>]
+    member _.Convert_009 () =
+        task {
+            let pVhdxFileName = Path.GetTempFileName()
+            let pRndFileName = Path.GetTempFileName()
+            let cVhdxFileName = Path.GetTempFileName()
+            let cRndFileName = Path.GetTempFileName()
+            let outputfname = Path.GetTempFileName()
+            let cfa = FileAccessor( cVhdxFileName, 1u, false )
+            let pfa = FileAccessor( pVhdxFileName, 1u, false )
+            try
+                // Create the parent VHDX file and write random  data.
+                do! VhdxCreator.Create None pfa 0x100000u 0x200000u false 0x400000UL Blocksize.BS_4096
+                GlbFunc.CreateRandomFile pRndFileName 0x400000L
+                do! VhdxWriter.Write pfa pRndFileName blkcnt_me.zero64
+
+                // Create the child VHDX file and write random data.
+                do! VhdxCreator.Create ( Some pfa ) cfa 0x200000u 0x100000u false 0x400000UL Blocksize.BS_4096
+                GlbFunc.CreateRandomFile cRndFileName 0x400000L
+                do! VhdxWriter.Write cfa cRndFileName blkcnt_me.zero64
+
+                // Update the payload status of the child VHDX file.
+                let! cstr = VhdxReader.ReadVhdx cfa
+                cstr.BAT.Payloads.[0] <- { cstr.BAT.Payloads.[0] with State = BatEntryStatePB.PayloadFullyPresent }
+                cstr.BAT.Payloads.[1] <- { cstr.BAT.Payloads.[1] with State = BatEntryStatePB.PayloadPartiallyPresent }
+                cstr.BAT.Payloads.[2] <- { cstr.BAT.Payloads.[2] with State = BatEntryStatePB.PayloadUndefined }
+                cstr.BAT.Payloads.[3] <- { cstr.BAT.Payloads.[3] with State = BatEntryStatePB.PayloadNotPresent }
+                let! cVerHd1 = VhdxWriter.WriteUpdatedBAT cfa cstr cstr.LoadedVarHeader [| sec4k_me.ofUInt64( cstr.BAT.BATRegionOffset / 4096UL ) |] cfa.FileSize
+
+                // Update the sector bitmap value of the child VHDX file.
+                Array.fill cstr.BAT.SectorBitmap.[0].Bitmap 0 128 0x55uy
+                let bmp4ksec = cstr.BAT.SectorBitmap.[0].FileOffset / 4096UL |> sec4k_me.ofUInt64
+                let! _ = VhdxWriter.WriteUpdatedSB cfa cstr cVerHd1 [| struct( bmp4ksec, ArraySegment( cstr.BAT.SectorBitmap.[0].Bitmap, 0, 4096 ) ) |]
+
+                pfa.Close()
+                do! VhdxToRaw.Convert cfa outputfname None
+
+                Assert.True ( File.Exists outputfname )
+                let resultData = File.ReadAllBytes outputfname
+
+                let pRndData = File.ReadAllBytes pRndFileName
+                let cRndData = File.ReadAllBytes cRndFileName
+
+                for i = 0 to 0xFFFFF do
+                    // 0 .. 0xFFFFF
+                    Assert.StrictEqual( cRndData.[i], resultData.[i] )
+                    // 0x100000 .. 0x1FFFFF
+                    if ( i / 4096 ) % 2 = 0 then
+                        Assert.StrictEqual( cRndData.[i+0x100000], resultData.[i+0x100000] )
+                    else
+                        Assert.StrictEqual( pRndData.[i+0x100000], resultData.[i+0x100000] )
+                    // 0x200000 .. 0x2FFFFF
+                    Assert.StrictEqual( 0uy, resultData.[i+0x200000] )
+                    // 0x300000 .. 0x3FFFFF
+                    Assert.StrictEqual( pRndData.[i+0x300000], resultData.[i+0x300000] )
+
+            finally
+                cfa.Close()
+                pfa.Close()
+                GlbFunc.DeleteFile pVhdxFileName
+                GlbFunc.DeleteFile pRndFileName
+                GlbFunc.DeleteFile cVhdxFileName
+                GlbFunc.DeleteFile cRndFileName
+                GlbFunc.DeleteFile outputfname
         }
 
     [<Theory>]
