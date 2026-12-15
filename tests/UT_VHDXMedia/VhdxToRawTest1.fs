@@ -1,6 +1,6 @@
 //=============================================================================
 // Haruka Software Storage.
-// VhdxToRawTest.fs : Test cases for VhdxMerge class.
+// VhdxToRawTest1.fs : Test cases for VhdxMerge class.
 //
 
 //=============================================================================
@@ -30,7 +30,7 @@ open Haruka.Test
 //=============================================================================
 // Class implementation
 
-type VhdxToRaw_Test () =
+type VhdxToRaw_Test1 () =
 
     [<Fact>]
     member _.OutputByHexdump_EmptyArray_001() =

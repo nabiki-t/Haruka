@@ -165,7 +165,7 @@ type VhdxToRaw() =
                     let wlen = min 1048576L ( fs1.Length - pos ) |> int
                     fs1.ReadExactly( buf1.AsSpan( 0, wlen ) )
                     fs2.ReadExactly( buf2.AsSpan( 0, wlen ) )
-                    if not ( System.MemoryExtensions.SequenceEqual( buf1.AsSpan( 0, wlen ), buf2.AsSpan( 0, wlen ) ) ) then
+                    if not ( MemoryExtensions.SequenceEqual( buf1.AsSpan( 0, wlen ), buf2.AsSpan( 0, wlen ) ) ) then
                         false
                     else
                         loop ( pos + int64 wlen )
@@ -192,8 +192,8 @@ type VhdxToRaw() =
                 allVHDXMetadata
                 |> Array.unzip
 
-            use fs2 = File.OpenRead fname2
             try
+                use fs2 = File.OpenRead fname2
                 let sectorSize = metadatas.[0].VDI.LogicalSectorSize |> Blocksize.toUInt64 |> int32
                 let virtualDiskSize = metadatas.[0].VDI.VirtualDiskSize
                 let sectorCount = Functions.CalcBlockCount64 virtualDiskSize metadatas.[0].VDI.LogicalSectorSize
@@ -209,10 +209,10 @@ type VhdxToRaw() =
                             fs2.ReadExactly buf2
                             match VhdxCommons.ResolvLBA cnt metadatas with
                             | ValueSome ( struct( fileidx, offset ) ) ->
-                                do! vfiles.[ fileidx ].ReadWithPseudoLimit metadatas.[ fileidx ].LastFileSize_AtLoaded offset ( ArraySegment buf1 )
+                                do! vfiles.[ fileidx ].ReadArrayWithPseudoLimit metadatas.[ fileidx ].LastFileSize_AtLoaded offset buf1
                             | ValueNone ->
                                 Span( buf1 ).Clear()
-                            if buf1 <> buf2 then
+                            if not ( MemoryExtensions.SequenceEqual( buf1.AsSpan(), buf2.AsSpan() ) ) then
                                 ps.Break cnt
                             else
                                 ps.Continue( blkcnt_me.Incr cnt )
@@ -241,54 +241,54 @@ type VhdxToRaw() =
             // read metadata for fname1
             let! allVHDXMetadata1 = VhdxReader.ReadAllStructures fa1
             let vfiles1, metadatas1 = allVHDXMetadata1 |> Array.unzip
-
-            // read metadata for fname2
-            let! allVHDXMetadata2 = VhdxReader.ReadAllStructures fa2
-            let vfiles2, metadatas2 = allVHDXMetadata2 |> Array.unzip
-
             try
-                let sectorSize1 = metadatas1.[0].VDI.LogicalSectorSize |> Blocksize.toUInt64 |> int32
-                let virtualDiskSize1 = metadatas1.[0].VDI.VirtualDiskSize
-                let sectorSize2 = metadatas2.[0].VDI.LogicalSectorSize |> Blocksize.toUInt64 |> int32
-                let virtualDiskSize2 = metadatas2.[0].VDI.VirtualDiskSize
-                let sectorCount = Functions.CalcBlockCount64 virtualDiskSize1 metadatas1.[0].VDI.LogicalSectorSize
+                // read metadata for fname2
+                let! allVHDXMetadata2 = VhdxReader.ReadAllStructures fa2
+                let vfiles2, metadatas2 = allVHDXMetadata2 |> Array.unzip
+                try
+                    let sectorSize1 = metadatas1.[0].VDI.LogicalSectorSize |> Blocksize.toUInt64 |> int32
+                    let virtualDiskSize1 = metadatas1.[0].VDI.VirtualDiskSize
+                    let sectorSize2 = metadatas2.[0].VDI.LogicalSectorSize |> Blocksize.toUInt64 |> int32
+                    let virtualDiskSize2 = metadatas2.[0].VDI.VirtualDiskSize
+                    let sectorCount = Functions.CalcBlockCount64 virtualDiskSize1 metadatas1.[0].VDI.LogicalSectorSize
 
-                if sectorSize1 <> sectorSize2 || virtualDiskSize1 <> virtualDiskSize2 then
-                    // sector size or disk size mismatch.
-                    return false
-                else
-                    let buf1 = Array.zeroCreate<byte> sectorSize1
-                    let buf2 = Array.zeroCreate<byte> sectorSize1
+                    if sectorSize1 <> sectorSize2 || virtualDiskSize1 <> virtualDiskSize2 then
+                        // sector size or disk size mismatch.
+                        return false
+                    else
+                        let buf1 = Array.zeroCreate<byte> sectorSize1
+                        let buf2 = Array.zeroCreate<byte> sectorSize1
 
-                    let ps = PseudoSeq< BLKCNT64_T > blkcnt_me.zero64
-                    for cnt in ps do
-                        if cnt < sectorCount then
+                        let ps = PseudoSeq< BLKCNT64_T > blkcnt_me.zero64
+                        for cnt in ps do
+                            if cnt < sectorCount then
 
-                            // read file1
-                            match VhdxCommons.ResolvLBA cnt metadatas1 with
-                            | ValueSome ( struct( fileidx1, offset1 ) ) ->
-                                do! vfiles1.[ fileidx1 ].ReadWithPseudoLimit metadatas1.[ fileidx1 ].LastFileSize_AtLoaded offset1 ( ArraySegment buf1 )
-                            | ValueNone ->
-                                Array.fill buf1 0 sectorSize1 0uy
+                                // read file1
+                                match VhdxCommons.ResolvLBA cnt metadatas1 with
+                                | ValueSome ( struct( fileidx1, offset1 ) ) ->
+                                    do! vfiles1.[ fileidx1 ].ReadWithPseudoLimit metadatas1.[ fileidx1 ].LastFileSize_AtLoaded offset1 ( ArraySegment buf1 )
+                                | ValueNone ->
+                                    Span( buf1 ).Clear()
 
-                            // read file2
-                            match VhdxCommons.ResolvLBA cnt metadatas2 with
-                            | ValueSome ( struct( fileidx2, offset2 ) ) ->
-                                do! vfiles2.[ fileidx2 ].ReadWithPseudoLimit metadatas1.[ fileidx2 ].LastFileSize_AtLoaded offset2 ( ArraySegment buf1 )
-                            | ValueNone ->
-                                Array.fill buf2 0 sectorSize1 0uy
+                                // read file2
+                                match VhdxCommons.ResolvLBA cnt metadatas2 with
+                                | ValueSome ( struct( fileidx2, offset2 ) ) ->
+                                    do! vfiles2.[ fileidx2 ].ReadWithPseudoLimit metadatas2.[ fileidx2 ].LastFileSize_AtLoaded offset2 ( ArraySegment buf2 )
+                                | ValueNone ->
+                                    Span( buf2 ).Clear()
 
-                            if buf1 <> buf2 then
-                                ps.Break cnt
+                                if not ( MemoryExtensions.SequenceEqual( buf1.AsSpan(), buf2.AsSpan() ) ) then
+                                    ps.Break cnt
+                                else
+                                    ps.Continue( blkcnt_me.Incr cnt )
                             else
-                                ps.Continue( blkcnt_me.Incr cnt )
-                        else
-                            ps.Break cnt
-                    return ( ValueOption.get ps.LastValue = sectorCount )
+                                ps.Break cnt
+                        return ( ValueOption.get ps.LastValue = sectorCount )
 
+                finally
+                    vfiles2
+                    |> Array.iter _.Close()
             finally
                 vfiles1
-                |> Array.iter _.Close()
-                vfiles2
                 |> Array.iter _.Close()
         }
