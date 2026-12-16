@@ -331,3 +331,78 @@ type VhdxToRaw_Test2 () =
                 GlbFunc.DeleteFile rawfname
         }
         VhdxTestFunc.CreateTwoDynamicVHDXFileAndTest 0x100000u 0x100000UL Blocksize.BS_512 0x100000u 0x100000UL Blocksize.BS_512 testcase
+
+    static member m_CompareVHDX_VHDX_007_data : obj[][] = [|
+        [| BatEntryStatePB.PayloadNotPresent;       false; 0; |]
+        [| BatEntryStatePB.PayloadUndefined;        false; 2; |]
+        [| BatEntryStatePB.PayloadZero;             false; 2; |]
+        [| BatEntryStatePB.PayloadUnapped;          false; 2; |]
+        [| BatEntryStatePB.PayloadFullyPresent;     false; 1; |]
+        [| BatEntryStatePB.PayloadPartiallyPresent; false; 0; |]
+        [| BatEntryStatePB.PayloadPartiallyPresent; true;  1; |]
+    |]
+
+    [<Theory>]
+    [<MemberData( "m_CompareVHDX_VHDX_007_data" )>]
+    member _.CompareVHDX_VHDX_007 ( payloadState : BatEntryStatePB ) ( bitmapUsed : bool ) ( expectedSource : int ) =
+        task {
+            let parentVhdxfname = Path.GetTempFileName()
+            let childVhdxfname = Path.GetTempFileName()
+            let dynamicVhdxfname = Path.GetTempFileName()
+            let parentRawfname = Path.GetTempFileName()
+            let childRawfname = Path.GetTempFileName()
+            let dynamicRawfname = Path.GetTempFileName()
+            let pfa = FileAccessor( parentVhdxfname, 1u, false )
+            let cfa = FileAccessor( childVhdxfname, 1u, false )
+            let dfa = FileAccessor( dynamicVhdxfname, 1u, false )
+            try
+                // Create the parent VHDX file.
+                do! VhdxCreator.Create None pfa 0x100000u 0x100000u false 0x100000UL Blocksize.BS_512
+                let parentData = Array.init 0x100000 ( fun i -> if i % 2 = 0 then 0x33uy else 0x34uy )
+                File.WriteAllBytes( parentRawfname, parentData )
+                do! VhdxWriter.Write pfa parentRawfname blkcnt_me.zero64
+
+                // Create the child VHDX file.
+                do! VhdxCreator.Create ( Some pfa ) cfa 0x100000u 0x100000u false 0x100000UL Blocksize.BS_512
+                let childData = Array.init 0x100000 ( fun i -> if i % 2 = 0 then 0xC3uy else 0xC4uy )
+                File.WriteAllBytes( childRawfname, childData )
+                do! VhdxWriter.Write cfa childRawfname blkcnt_me.zero64
+
+                // Update payload block status of the child VHDX file.
+                let! cstr = VhdxReader.ReadVhdx cfa
+                cstr.BAT.Payloads.[0] <- { cstr.BAT.Payloads.[0] with State = payloadState }
+                let! cVerHd1 = VhdxWriter.WriteUpdatedBAT cfa cstr cstr.LoadedVarHeader [| sec4k_me.ofUInt64( cstr.BAT.BATRegionOffset / 4096UL ) |] cfa.FileSize
+
+                // Update sector bitmap of the child VHDX file.
+                if payloadState = BatEntryStatePB.PayloadPartiallyPresent then
+                    let sbv = if bitmapUsed then 0xFFuy else 0x00uy
+                    Array.fill cstr.BAT.SectorBitmap.[0].Bitmap 0 cstr.BAT.SectorBitmap.[0].Bitmap.Length sbv
+                    let bmp4ksec = cstr.BAT.SectorBitmap.[0].FileOffset / 4096UL |> sec4k_me.ofUInt64
+                    let! _ = VhdxWriter.WriteUpdatedSB cfa cstr cVerHd1 [| struct( bmp4ksec, ArraySegment( cstr.BAT.SectorBitmap.[0].Bitmap, 0, 4096 ) ) |]
+                    ()
+
+                // Create the dynamic VHDX file.
+                do! VhdxCreator.Create None dfa 0x100000u 0x100000u false 0x100000UL Blocksize.BS_512
+                let dynamicData =
+                    match expectedSource with
+                    | 0 -> parentData
+                    | 1 -> childData
+                    | _ -> Array.zeroCreate<byte> 0x100000
+                File.WriteAllBytes( dynamicRawfname, dynamicData )
+                do! VhdxWriter.Write dfa dynamicRawfname blkcnt_me.zero64
+
+                pfa.Close()
+                let! result = VhdxToRaw.CompareVHDX_VHDX cfa dfa
+
+                Assert.True result
+            finally
+                pfa.Close()
+                cfa.Close()
+                dfa.Close()
+                GlbFunc.DeleteFile parentVhdxfname
+                GlbFunc.DeleteFile childVhdxfname
+                GlbFunc.DeleteFile dynamicVhdxfname
+                GlbFunc.DeleteFile parentRawfname
+                GlbFunc.DeleteFile childRawfname
+                GlbFunc.DeleteFile dynamicRawfname
+        }

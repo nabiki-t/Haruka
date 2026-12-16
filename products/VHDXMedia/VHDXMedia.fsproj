@@ -29,7 +29,7 @@
     <Compile Include="VhdxWriter.fs" />
     <Compile Include="VhdxMerge.fs" />
     <Compile Include="VhdxToRaw.fs" />
-    <Compile Include="VhdxXml.fs" />
+    <Compile Include="VhdxXmlSerializer.fs" />
     <Compile Include="VHDXLogManager.fs" />
     <Compile Include="VHDXFileMedia.fs" />
   </ItemGroup>

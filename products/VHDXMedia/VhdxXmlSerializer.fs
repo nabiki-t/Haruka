@@ -1,6 +1,6 @@
 //=============================================================================
 // Haruka Software Storage.
-// VhdxXml.fs : Output the VHDX structures data of the VHDX file in XML format.
+// VhdxXmlSerializer.fs : Output the VHDX structures data of the VHDX file in XML format.
 // 
 
 //=============================================================================
@@ -57,7 +57,7 @@ type VhdxXmlSerializer() =
         // File type identifier
         writer.WriteStartElement( "FileTypeIdentifier" )
         writer.WriteString( structures.Creator )
-        writer.WriteEndElement()
+        writer.WriteEndElement()    // FileTypeIdentifier
             
         // Header
         writer.WriteStartElement( "Header" )
@@ -72,7 +72,7 @@ type VhdxXmlSerializer() =
         writer.WriteElementString( "LogOffset", string structures.ImmHeader.LogOffset )
         writer.WriteElementString( "Offset", string structures.ImmHeader.Offset )
         writer.WriteElementString( "Index", string structures.ImmHeader.Index )
-        writer.WriteEndElement()
+        writer.WriteEndElement()    // Header
 
         // Log
         writer.WriteStartElement( "LogEntries" )
@@ -98,19 +98,19 @@ type VhdxXmlSerializer() =
                     writer.WriteElementString( "FileOffset", x.FileOffset.ToString() )
                     writer.WriteElementString( "SequenceNumber", x.SequenceNumber.ToString() )
                     writer.WriteElementString( "DataDescriptorIndex", x.ddIndex.ToString() )
-                    writer.WriteEndElement()
+                    writer.WriteEndElement()    // DataDescriptor
                 | LogDescriptor.Zero( x ) ->
                     writer.WriteStartElement( "ZeroDescriptor" )
                     writer.WriteElementString( "ZeroLength", x.ZeroLength.ToString() )
                     writer.WriteElementString( "FileOffset", x.FileOffset.ToString() )
                     writer.WriteElementString( "SequenceNumber", x.SequenceNumber.ToString() )
-                    writer.WriteEndElement()
+                    writer.WriteEndElement()    // ZeroDescriptor
             )
-            writer.WriteEndElement()
+            writer.WriteEndElement()    // Descriptors
             writer.WriteElementString( "DataSectors.Length", e.DataSectors.Length |> _.ToString() )
-            writer.WriteEndElement()
+            writer.WriteEndElement()    // LogEntry
         )
-        writer.WriteEndElement()
+        writer.WriteEndElement()    // LogEntries
 
         // Region table
         writer.WriteStartElement( "RegionTable" )
@@ -132,10 +132,10 @@ type VhdxXmlSerializer() =
             writer.WriteElementString( "Guid", e.Guid.ToString "D" )
             writer.WriteElementString( "FileOffset", string e.FileOffset )
             writer.WriteElementString( "Length", string e.Length )
-            writer.WriteEndElement()
+            writer.WriteEndElement()    // Entry
         ) structures.Region.Entries
-        writer.WriteEndElement()
-        writer.WriteEndElement()
+        writer.WriteEndElement()    // Entries
+        writer.WriteEndElement()    // RegionTable
             
         // Virtual disk info
         writer.WriteStartElement( "VirtualDiskInfo" )
@@ -151,9 +151,9 @@ type VhdxXmlSerializer() =
             writer.WriteStartElement( "ParentLocator" )
             writer.WriteElementString( "Key", itr.Key )
             writer.WriteElementString( "Value", itr.Value )
-            writer.WriteEndElement()
-        writer.WriteEndElement()
-        writer.WriteEndElement()
+            writer.WriteEndElement()    // ParentLocator
+        writer.WriteEndElement()    // ParentLocators
+        writer.WriteEndElement()    // VirtualDiskInfo
 
         // BAT entry
         writer.WriteStartElement( "BatEntries" )
@@ -164,6 +164,7 @@ type VhdxXmlSerializer() =
         writer.WriteElementString( "PayloadBlockCount", string structures.BAT.PayloadBlockCount )
         writer.WriteElementString( "SectorBitmapBlockCount", string structures.BAT.SectorBitmapBlockCount )
         writer.WriteElementString( "BatEntryCount", string structures.BAT.BatEntryCount )
+
         writer.WriteStartElement( "Payloads" )
         for i = 0 to structures.BAT.Payloads.Length - 1 do
             let itr = structures.BAT.Payloads[i]
@@ -172,8 +173,9 @@ type VhdxXmlSerializer() =
             writer.WriteElementString( "BatEntryIndex", string itr.BatEntryIndex )
             writer.WriteElementString( "State", string itr.State )
             writer.WriteElementString( "FileOffset", string itr.FileOffset )
-            writer.WriteEndElement()
-        writer.WriteEndElement()
+            writer.WriteEndElement()    // Payload
+        writer.WriteEndElement()    // Payloads
+
         writer.WriteStartElement( "SectorBitmaps" )
         for i = 0 to structures.BAT.SectorBitmap.Length - 1 do
             let itr = structures.BAT.SectorBitmap.[i]
@@ -183,24 +185,37 @@ type VhdxXmlSerializer() =
             writer.WriteElementString( "SBState", string itr.SBState )
             writer.WriteElementString( "FileOffset", string itr.FileOffset )
             writer.WriteElementString( "BitmapLength", string itr.Bitmap.Length )
-            if itr.SBState.IsSectorBitmapPresent then
-                writer.WriteStartElement( "Bitmap" )
-                let bmpChunkLength = itr.Bitmap.Length / int structures.BAT.ChunkRatio
-                for j = 0 to int structures.BAT.ChunkRatio - 1 do
-                    let spos = j * bmpChunkLength
-                    writer.WriteElementString( "CorrespondingPayloadIndex", string ( i * int structures.BAT.ChunkRatio + j ) )
-                    let targetSpan = ReadOnlySpan<byte>( itr.Bitmap, spos, bmpChunkLength )
-                    for k in 0 .. 32 .. ( bmpChunkLength - 1 ) do
-                        let sb = StringBuilder()
-                        for b in targetSpan.Slice( k, 32 ) do
-                            sb.AppendFormat( "{0:x2} ", b ) |> ignore
-                        writer.WriteElementString( sprintf "Bitmap%05d" k, sb.ToString() )
-                writer.WriteEndElement()
-            writer.WriteEndElement()
-        writer.WriteEndElement()
-        writer.WriteEndElement()
 
-        writer.WriteEndElement()
+            if itr.SBState.IsSectorBitmapPresent then
+                // Divide sector bitmaps into corresponding payload blocks and output them.
+                // Calculate each boundary independently so that any remainder is also output.
+                writer.WriteStartElement( "Bitmap" )
+                let wChunkRatio = ( max structures.BAT.ChunkRatio 1UL ) |> int
+                let bitmapLength = int64 itr.Bitmap.Length
+                for j = 0 to wChunkRatio - 1 do
+                    let spos = int ( int64 j * bitmapLength / int64 wChunkRatio )
+                    let epos = int ( int64 ( j + 1 ) * bitmapLength / int64 wChunkRatio )
+                    let bmpChunkLength = epos - spos
+                    writer.WriteElementString( "CorrespondingPayloadIndex", string ( i * wChunkRatio + j ) )
+
+                    // Output each payload block's bitmap in rows of at most 32 bytes.
+                    itr.Bitmap
+                    |> Array.skip spos
+                    |> Array.take bmpChunkLength
+                    |> Array.chunkBySize 32
+                    |> Array.iteri ( fun rowIndex row ->
+                        let sb = StringBuilder()
+                        for b in row do
+                            sb.AppendFormat( "{0:x2} ", b ) |> ignore
+                        writer.WriteElementString( sprintf "Bitmap%05d" ( rowIndex * 32 ), sb.ToString() )
+                    )
+
+                writer.WriteEndElement()    // Bitmap
+            writer.WriteEndElement()    // SectorBitmap
+        writer.WriteEndElement()    // SectorBitmaps
+        writer.WriteEndElement()    // BatEntries
+
+        writer.WriteEndElement()    // VhdxStructures
         writer.WriteEndDocument()
         writer.Flush()
         
