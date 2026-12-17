@@ -62,21 +62,30 @@ type VhdxLogManager (
     let mutable m_VarHeader = {
         loadedVarHeader with
             LogGuid = Guid.Empty;
+            SequenceNumber = loadedVarHeader.SequenceNumber + 1UL;  // Set the value to be used next in SequenceNumber in advance.
     }
 
     /// Log sequence numer to be used next.
-    let mutable nextLogSequenceNumber = Random.Shared.NextInt64( 100000000L, 0x3FFFFFFFFFFFFFFFL ) |> uint64
+    let mutable m_NextLogSequenceNumber = Random.Shared.NextInt64( 100000000L, 0x3FFFFFFFFFFFFFFFL ) |> uint64
 
     /// following log output position. Byte position within the log buffer.
-    let mutable nextLogWriteOffset = 0u
+    let mutable m_NextLogWriteOffset = 0u
 
     /// log output content. Used for flushing.
-    let pendingEntries = ResizeArray<PendingLogEntry>()
+    let m_PendingEntries = ResizeArray<PendingLogEntry>()
 
     /// Byte length of the log buffer.
-    let m_LogLength = m_ImmHeader.LogLength
+    let m_LogLength =
+        // In principle, the log area must be at least 1 MB in size and must be in 1 MB increments.
+        // Here, the minimum necessary checks for the operation of VhdxLogManager are performed.
+        if m_ImmHeader.LogLength < 16384u then
+            raise <| VhdxMediaException( "The log area is too small." )
+        if ( m_ImmHeader.LogLength % 0x1000u ) <> 0u then
+            raise <| VhdxMediaException( "The log area length is not a multiple of 4 KB." )
+        m_ImmHeader.LogLength
 
     /// Log message information
+    /// ( This refers to a log that outputs operational status; it is not an update log for VHDX files. )
     let m_LogInfo = struct( m_ObjID, ValueNone, ValueNone, ValueSome m_LUN )
 
     do
@@ -117,18 +126,17 @@ type VhdxLogManager (
                 let msg = sprintf "VhdxLogManager.UpdateBATEntries( sec4Ks.Length=%d, requiredFileSizeAfterCommit=%d )" sec4Ks.Length requiredFileSizeAfterCommit
                 g.Gen1( m_LogInfo, msg )
             )
-
-            let mutable index = 0u
             let sec4KsCnt = uint32 sec4Ks.Length
 
-            while index < sec4KsCnt do
+            let ps = PseudoSeqCond< uint32 >( 0u, (<) sec4KsCnt )
+            for index in ps do
                 // At least two 4K sectors are required to output logs.
-                if m_LogLength - nextLogWriteOffset < 8192u then
+                if m_LogLength - m_NextLogWriteOffset < 8192u then
                     do! this.Flush()
 
                 // Calculate the number of entries that can be output from the current log output position.
                 let count = 
-                    VhdxCorrupter.Max4KSectorCountFromLogCapacity ( m_LogLength - nextLogWriteOffset )
+                    VhdxCorrupter.Max4KSectorCountFromLogCapacity ( m_LogLength - m_NextLogWriteOffset )
                     |> min ( sec4KsCnt - index )
 
                 let updates = Array.zeroCreate< struct( SEC4K_T * byte[] ) >( int count )
@@ -139,7 +147,7 @@ type VhdxLogManager (
 
                 // Output log entries.
                 do! this.WriteLogEntries structures updates requiredFileSizeAfterCommit
-                index <- index + count
+                ps.Next ( index + count )
 
             // Update file size
             do! m_FA.SetFileSize requiredFileSizeAfterCommit
@@ -162,7 +170,7 @@ type VhdxLogManager (
             )
 
             // One 4K sector is required to output a log entry consisting solely of an entry header.
-            if m_LogLength - nextLogWriteOffset < 4096u then
+            if m_LogLength - m_NextLogWriteOffset < 4096u then
                 do! this.Flush()
 
             // Output log entries.
@@ -189,18 +197,17 @@ type VhdxLogManager (
             )
 
             let requiredFileSizeAfterCommit = m_FA.FileSize
-            let mutable index = 0u
             let sec4KsCnt = uint32 sec4Ks.Length
 
-            while index < sec4KsCnt do
-
+            let ps = PseudoSeqCond< uint32 >( 0u, (<) sec4KsCnt )
+            for index in ps do
                 // At least two 4K sectors are required to output logs.
-                if m_LogLength - nextLogWriteOffset < 8192u then
+                if m_LogLength - m_NextLogWriteOffset < 8192u then
                     do! this.Flush()
 
                 // Calculate the number of entries that can be output from the current log output position.
                 let count = 
-                    VhdxCorrupter.Max4KSectorCountFromLogCapacity ( m_LogLength - nextLogWriteOffset )
+                    VhdxCorrupter.Max4KSectorCountFromLogCapacity ( m_LogLength - m_NextLogWriteOffset )
                     |> min ( sec4KsCnt - index )
 
                 let updates = Array.zeroCreate< struct( SEC4K_T * byte[] ) >( int count )
@@ -211,7 +218,7 @@ type VhdxLogManager (
 
                 // Output log entries
                 do! this.WriteLogEntries structures updates requiredFileSizeAfterCommit
-                index <- index + count
+                ps.Next ( index + count )
         }
 
     /// <summary>
@@ -222,7 +229,7 @@ type VhdxLogManager (
             HLogger.Trace( LogID.V_TRACE, fun g -> g.Gen1( m_LogInfo, "VhdxLogManager.Flush" ) )
 
             // Commit the actual BAT / Sector Bitmap sectors.
-            for pendingEntry in pendingEntries do
+            for pendingEntry in m_PendingEntries do
                 // update file size if needed.
                 if m_FA.FileSize <> pendingEntry.RequiredFileSize then
                     do! m_FA.SetFileSize pendingEntry.RequiredFileSize
@@ -236,9 +243,9 @@ type VhdxLogManager (
             m_VarHeader <- wverhd
 
             // Clear log cache data.
-            nextLogSequenceNumber <- nextLogSequenceNumber + 1UL
-            nextLogWriteOffset <- 0u
-            pendingEntries.Clear()
+            m_NextLogSequenceNumber <- m_NextLogSequenceNumber + 1UL
+            m_NextLogWriteOffset <- 0u
+            m_PendingEntries.Clear()
         }
 
     /// <summary>
@@ -263,28 +270,28 @@ type VhdxLogManager (
             // A new transaction is required.
             if m_VarHeader.LogGuid = Guid.Empty then
                 m_VarHeader <- { m_VarHeader with LogGuid = Guid.NewGuid() }
-                nextLogSequenceNumber <- nextLogSequenceNumber + 1UL
-                nextLogWriteOffset <- 0u
-                pendingEntries.Clear()
+                m_NextLogSequenceNumber <- m_NextLogSequenceNumber + 1UL
+                m_NextLogWriteOffset <- 0u
+                m_PendingEntries.Clear()
 
             let fileSizeBeforeCommit = m_FA.FileSize
             // Notice that tail value is always zero.
             let logEntry =
-                VhdxCorrupter.CreateLogEntry updates 0u nextLogSequenceNumber m_VarHeader.LogGuid fileSizeBeforeCommit fileSizeAfterCommit
+                VhdxCorrupter.CreateLogEntry updates 0u m_NextLogSequenceNumber m_VarHeader.LogGuid fileSizeBeforeCommit fileSizeAfterCommit
 
-            do! VhdxCorrupter.WriteLogEntry m_FA structures.ImmHeader nextLogWriteOffset List.empty logEntry
+            do! VhdxCorrupter.WriteLogEntry m_FA structures.ImmHeader m_NextLogWriteOffset List.empty logEntry
 
             let pendingEntry = {
                 Updates = updates
                 RequiredFileSize = fileSizeAfterCommit
             }
-            pendingEntries.Add pendingEntry
+            m_PendingEntries.Add pendingEntry
 
-            nextLogWriteOffset <- nextLogWriteOffset + VhdxCorrupter.LogEntrySizeFrom4KSecCount ( uint32 updates.Length )
-            nextLogSequenceNumber <- nextLogSequenceNumber + 1UL
+            m_NextLogWriteOffset <- m_NextLogWriteOffset + VhdxCorrupter.LogEntrySizeFrom4KSecCount ( uint32 updates.Length )
+            m_NextLogSequenceNumber <- m_NextLogSequenceNumber + 1UL
 
             // Only the first entry of a transaction activates LogGuid.
-            if pendingEntries.Count = 1 then
+            if m_PendingEntries.Count = 1 then
                 let! wverhd = VhdxCommons.UpdateHeader m_FA m_ImmHeader m_VarHeader
                 m_VarHeader <- wverhd
         }

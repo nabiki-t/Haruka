@@ -66,7 +66,7 @@ type VHDXFileMedia
     let m_LogManager =
         let fa = FileAccessor( m_Config.FileName, m_Multiplicity, m_Config.WriteProtect )
         task {
-            // load al of VHDX files and flush logs.
+            // load all of VHDX files and flush logs.
             let! all = VhdxReader.ReadAllStructures fa
             let lastidx = all.Length - 1
             let ffa, fvs = all.[ lastidx ]
@@ -581,8 +581,8 @@ type VHDXFileMedia
             let writeBytesLength_u64 = uint64 data.Count
 
             // Write only the requested bytes. No payload-block-sized buffer is needed.
-            let mutable bytesWritten = 0UL
-            while bytesWritten < writeBytesLength_u64 do
+            let ps = PseudoSeqCond<uint64>( 0UL, (<) writeBytesLength_u64 )
+            for bytesWritten in ps do
                 let currentByte = pos + bytesWritten
                 let struct( currentLBA, offsetInSector ) = Math.DivRem( currentByte, blockSize )
                 let struct( payloadIndex, sectorIndex ) = VhdxCommons.LBAtoPayloadBlockIndex ( blkcnt_me.ofUInt64 currentLBA ) structures
@@ -593,5 +593,5 @@ type VHDXFileMedia
                 let fileOffset = payload.FileOffset + offsetInPayload
                 let sourceOffset = data.Offset + int32 bytesWritten
                 do! vhdxfs.Write fileOffset ( ArraySegment( data.Array, sourceOffset, int bytesToWrite ) )
-                bytesWritten <- bytesWritten + bytesToWrite
+                ps.Next( bytesWritten + bytesToWrite )
         }

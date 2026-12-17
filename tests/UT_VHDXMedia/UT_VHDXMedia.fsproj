@@ -33,6 +33,7 @@
     <Compile Include="VhdxToRawTest1.fs" />
     <Compile Include="VhdxToRawTest2.fs" />
     <Compile Include="VhdxXmlSerializerTest.fs" />
+    <Compile Include="VhdxLogManagerTest.fs" />
     <Compile Include="main.fs" />
   </ItemGroup>
 

@@ -30,7 +30,7 @@
     <Compile Include="VhdxMerge.fs" />
     <Compile Include="VhdxToRaw.fs" />
     <Compile Include="VhdxXmlSerializer.fs" />
-    <Compile Include="VHDXLogManager.fs" />
+    <Compile Include="VhdxLogManager.fs" />
     <Compile Include="VHDXFileMedia.fs" />
   </ItemGroup>
 
