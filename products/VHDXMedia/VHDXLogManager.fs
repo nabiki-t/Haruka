@@ -76,12 +76,10 @@ type VhdxLogManager (
 
     /// Byte length of the log buffer.
     let m_LogLength =
-        // In principle, the log area must be at least 1 MB in size and must be in 1 MB increments.
-        // Here, the minimum necessary checks for the operation of VhdxLogManager are performed.
-        if m_ImmHeader.LogLength < 16384u then
+        if m_ImmHeader.LogLength < 0x100000u then
             raise <| VhdxMediaException( "The log area is too small." )
-        if ( m_ImmHeader.LogLength % 0x1000u ) <> 0u then
-            raise <| VhdxMediaException( "The log area length is not a multiple of 4 KB." )
+        if ( m_ImmHeader.LogLength % 0x100000u ) <> 0u then
+            raise <| VhdxMediaException( "The log area length is not a multiple of 1MB." )
         m_ImmHeader.LogLength
 
     /// Log message information
@@ -128,7 +126,14 @@ type VhdxLogManager (
             )
             let sec4KsCnt = uint32 sec4Ks.Length
 
-            let ps = PseudoSeqCond< uint32 >( 0u, (<) sec4KsCnt )
+            let bat4k = structures.BAT.BATRegionOffset / 4096UL
+            let bat4kCnt = structures.BAT.BATRegionLength / 4096u |> uint64
+            for sectorNumber in sec4Ks do
+                let sectorNumber64 = uint64 sectorNumber
+                if sectorNumber64 < bat4k || bat4k + bat4kCnt <= sectorNumber64 then
+                    raise <| VhdxMediaException( "Out of range 4K sector number." )
+
+            let ps = PseudoSeqCond< uint32 >( 0u, (>) sec4KsCnt )
             for index in ps do
                 // At least two 4K sectors are required to output logs.
                 if m_LogLength - m_NextLogWriteOffset < 8192u then
@@ -139,11 +144,12 @@ type VhdxLogManager (
                     VhdxCorrupter.Max4KSectorCountFromLogCapacity ( m_LogLength - m_NextLogWriteOffset )
                     |> min ( sec4KsCnt - index )
 
-                let updates = Array.zeroCreate< struct( SEC4K_T * byte[] ) >( int count )
-                for i in 0u .. count - 1u do
-                    let sectorNumber = sec4Ks.[ int ( index + i ) ]
-                    let data = VhdxWriter.CreateBATEntryTableFrom4KSectorNumber structures.BAT sectorNumber
-                    updates.[ int i ] <- struct ( sectorNumber, data )
+                let updates =
+                    Array.init< struct( SEC4K_T * byte[] ) >( int count ) ( fun i ->
+                        let sectorNumber = sec4Ks.[ int index + i ]
+                        let data = VhdxWriter.CreateBATEntryTableFrom4KSectorNumber structures.BAT sectorNumber
+                        struct ( sectorNumber, data )
+                    )
 
                 // Output log entries.
                 do! this.WriteLogEntries structures updates requiredFileSizeAfterCommit
@@ -210,11 +216,11 @@ type VhdxLogManager (
                     VhdxCorrupter.Max4KSectorCountFromLogCapacity ( m_LogLength - m_NextLogWriteOffset )
                     |> min ( sec4KsCnt - index )
 
-                let updates = Array.zeroCreate< struct( SEC4K_T * byte[] ) >( int count )
-                for i in 0u .. count - 1u do
-                    let struct ( sectorNumber, dataSegment ) = sec4Ks.[ int ( index + i ) ]
+                let updates = Array.init< struct( SEC4K_T * byte[] ) >( int count ) ( fun i ->
+                    let struct ( sectorNumber, dataSegment ) = sec4Ks.[ int index + i ]
                     let data = dataSegment.ToArray()
-                    updates.[ int i ] <- struct ( sectorNumber, data )
+                    struct ( sectorNumber, data )
+                )
 
                 // Output log entries
                 do! this.WriteLogEntries structures updates requiredFileSizeAfterCommit

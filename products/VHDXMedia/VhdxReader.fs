@@ -688,7 +688,7 @@ type VhdxReader() =
                             activeSeq
                     ( nas, ( ( curTail + SeqTotalLen ) % logDataLen ) )
 
-            if nextCurTail < curTail then
+            if nextCurTail <= curTail then
                 nextActiveSeq
             else
                 getActiveSeq nextActiveSeq nextCurTail
