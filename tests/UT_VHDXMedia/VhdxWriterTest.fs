@@ -1083,7 +1083,8 @@ type VhdxWriter_Test () =
     member _.CreateBATEntryTableFrom4KSectorNumber_001 () =
         let str = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x200000000UL Blocksize.BS_512 true
         let bat4k = str.BAT.BATRegionOffset / 4096UL
-        let r = VhdxWriter.CreateBATEntryTableFrom4KSectorNumber str.BAT ( sec4k_me.ofUInt64 bat4k )
+        let r = Array.zeroCreate<byte> 4096
+        VhdxWriter.CreateBATEntryTableFrom4KSectorNumber str.BAT ( sec4k_me.ofUInt64 bat4k ) r
         Assert.StrictEqual( 4096, r.Length )
 
         let wbuf = Array.zeroCreate<byte> 8
@@ -1098,7 +1099,8 @@ type VhdxWriter_Test () =
         // Chunk Rate = 16, Payload Block Count = 2048, Sector Bitmap Count = 128
         let str = VhdxTestFunc.GenStructures 0x100000u 0x10000000u 0x8000000000UL Blocksize.BS_512 true
         let bat4k = str.BAT.BATRegionOffset / 4096UL
-        let r = VhdxWriter.CreateBATEntryTableFrom4KSectorNumber str.BAT ( sec4k_me.ofUInt64 bat4k )
+        let r = Array.zeroCreate<byte> 4096
+        VhdxWriter.CreateBATEntryTableFrom4KSectorNumber str.BAT ( sec4k_me.ofUInt64 bat4k ) r
         Assert.StrictEqual( 4096, r.Length )
 
         let wbuf = Array.zeroCreate<byte> 8
@@ -1116,7 +1118,8 @@ type VhdxWriter_Test () =
         // Chunk Rate = 16, Payload Block Count = 2048, Sector Bitmap Count = 128
         let str = VhdxTestFunc.GenStructures 0x100000u 0x10000000u 0x8000000000UL Blocksize.BS_512 true
         let bat4k = str.BAT.BATRegionOffset / 4096UL
-        let r = VhdxWriter.CreateBATEntryTableFrom4KSectorNumber str.BAT ( sec4k_me.ofUInt64 ( bat4k + 4UL ) )
+        let r = Array.zeroCreate<byte> 4096
+        VhdxWriter.CreateBATEntryTableFrom4KSectorNumber str.BAT ( sec4k_me.ofUInt64 ( bat4k + 4UL ) ) r
         Assert.StrictEqual( 4096, r.Length )
 
         let wbuf = Array.zeroCreate<byte> 8
@@ -1138,7 +1141,8 @@ type VhdxWriter_Test () =
         let str = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x100000UL Blocksize.BS_512 true
         let bat4k = str.BAT.BATRegionOffset / 4096UL
         let bat4kcnt = str.BAT.BATRegionLength / 4096u |> uint64
-        let r = VhdxWriter.CreateBATEntryTableFrom4KSectorNumber str.BAT ( sec4k_me.ofUInt64 ( bat4k + bat4kcnt - 1UL ) )
+        let r = Array.zeroCreate<byte> 4096
+        VhdxWriter.CreateBATEntryTableFrom4KSectorNumber str.BAT ( sec4k_me.ofUInt64 ( bat4k + bat4kcnt - 1UL ) ) r
         Assert.StrictEqual( 4096, r.Length )
 
     [<Theory>]
@@ -1149,9 +1153,23 @@ type VhdxWriter_Test () =
         let bat4k = str.BAT.BATRegionOffset / 4096UL
         let r =
             Assert.Throws<VhdxMediaException>( fun () ->
-                VhdxWriter.CreateBATEntryTableFrom4KSectorNumber str.BAT ( sec4k_me.ofUInt64 ( bat4k + a ) ) |> ignore
+                let r = Array.zeroCreate<byte> 4096
+                VhdxWriter.CreateBATEntryTableFrom4KSectorNumber str.BAT ( sec4k_me.ofUInt64 ( bat4k + a ) ) r
             )
         Assert.StartsWith( "Out of range 4K sector number", r.Message )
+
+    [<Theory>]
+    [<InlineData( 0 )>]
+    [<InlineData( 4095 )>]
+    member _.CreateBATEntryTableFrom4KSectorNumber_Fail_002 ( len : int ) =
+        let str = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x100000UL Blocksize.BS_512 true
+        let bat4k = str.BAT.BATRegionOffset / 4096UL
+        let r =
+            Assert.Throws<VhdxMediaException>( fun () ->
+                let r = Array.zeroCreate<byte> len
+                VhdxWriter.CreateBATEntryTableFrom4KSectorNumber str.BAT ( sec4k_me.ofUInt64 bat4k ) r
+            )
+        Assert.StartsWith( "The buffer length is insufficient. It must be at least 4096 bytes", r.Message )
 
     [<Fact>]
     member _.WriteUpdatedBAT_001 () =
@@ -1233,7 +1251,8 @@ type VhdxWriter_Test () =
                 })
             Assert.StrictEqual( "xxx", r.Message )
 
-            let expbat = VhdxWriter.CreateBATEntryTableFrom4KSectorNumber str.BAT bat4k
+            let expbat = Array.zeroCreate<byte> 4096
+            VhdxWriter.CreateBATEntryTableFrom4KSectorNumber str.BAT bat4k expbat
 
             let! str2 = VhdxReader.ReadVhdx fa2
             Assert.StrictEqual( 1, str2.Log.Length )

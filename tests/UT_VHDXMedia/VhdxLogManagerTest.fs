@@ -440,3 +440,22 @@ type VhdxLogManager_Test () =
                 GlbFunc.DeleteFile rndFileName
         } )
 
+    [<Fact>]
+    member _.Flush_001 () =
+        VhdxTestFunc.CreateDynamicVHDXFileAndTest ( fun fa -> task {
+            let! str = VhdxReader.ReadVhdx fa
+            Assert.Empty str.Log
+            let logManager = VhdxLogManager( lun_me.zero, fa, str.ImmHeader, str.LoadedVarHeader )
+
+            do! logManager.Flush()
+            let! str2 = VhdxReader.ReadVhdx fa
+            Assert.Empty str2.Log
+            Assert.True(( str.BAT = str2.BAT ))
+
+            do! logManager.Flush()
+            let! str3 = VhdxReader.ReadVhdx fa
+            Assert.Empty str3.Log
+            Assert.True(( str.BAT = str3.BAT ))
+        } )
+
+

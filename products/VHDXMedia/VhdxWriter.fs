@@ -514,19 +514,22 @@ type VhdxWriter() =
     /// <param name="secnum">
     ///  4K sector number that was updated.
     /// </param>
-    /// <returns>
-    ///  BAT entrie data that will be write to the file.
-    /// </returns>
-    static member CreateBATEntryTableFrom4KSectorNumber ( bat : BatEntries ) ( secnum : SEC4K_T ) : byte[] =
+    /// <param name="secnum">
+    ///  4K sector number that was updated.
+    /// </param>
+    /// <param name="buffer">
+    ///  The buffer into which BAT entry data is to be written. It must be at least 4096 bytes in size.
+    /// </param>
+    static member CreateBATEntryTableFrom4KSectorNumber ( bat : BatEntries ) ( secnum : SEC4K_T ) ( buffer : byte[] ) : unit =
 
         let bat4k = bat.BATRegionOffset / 4096UL
         let bat4kcnt = bat.BATRegionLength / 4096u |> uint64
         let secnum_u64 = uint64 secnum
         if secnum_u64 < bat4k || bat4k + bat4kcnt <= secnum_u64 then
             raise <| VhdxMediaException( "Out of range 4K sector number." )
-
+        if buffer.Length < 4096 then
+            raise <| VhdxMediaException( "The buffer length is insufficient. It must be at least 4096 bytes." )
         let chunkRatio = bat.ChunkRatio
-        let buffer = Array.zeroCreate<byte> 4096
 
         // Number of BAT entries written to one 4K sector
         let count = 4096UL / 8UL
@@ -552,7 +555,6 @@ type VhdxWriter() =
                         |> int32
                     if pbidx < bat.Payloads.Length then
                         VhdxWriter.PayloadBlockEntryToBytes buffer ( uint32 i * 8u ) bat.Payloads.[ pbidx ]
-        buffer
 
     /// <summary>
     ///  Output the updated BATEntry
@@ -596,12 +598,14 @@ type VhdxWriter() =
                     let listSec4K_BatData =
                         Array.init wcnt ( fun j ->
                             let sector4KNumber = sec4Ks.[ widx + j ]
-                            let data = VhdxWriter.CreateBATEntryTableFrom4KSectorNumber structures.BAT sector4KNumber
+                            let data = PooledBuffer.Rent 4096
+                            VhdxWriter.CreateBATEntryTableFrom4KSectorNumber structures.BAT sector4KNumber data.Array
                             struct ( sector4KNumber, data )
                         )
                     let logEntries =
                         VhdxCorrupter.CreateLogEntry listSec4K_BatData 0u 1UL newLogGuid currentFileSize reqFileSize
                     do! VhdxCorrupter.WriteLogEntry fa structures.ImmHeader 0u List.empty logEntries
+                    logEntries.Return()
 
                     // Update header( Update LogGuid )
                     let! wverhd1 = VhdxCommons.UpdateHeader fa structures.ImmHeader { wverhd with LogGuid = newLogGuid }
@@ -612,7 +616,8 @@ type VhdxWriter() =
 
                     // Write BAT data to file
                     for struct ( sec4k, batData ) in listSec4K_BatData do
-                        do! fa.WriteArray ( uint64 sec4k * 4096UL ) batData
+                        do! fa.Write ( uint64 sec4k * 4096UL ) batData.ArraySegment
+                        batData.Return()
 
                     // Update header ( Set LogGuid to zero )
                     let! wverhd2 = VhdxCommons.UpdateHeader fa structures.ImmHeader { wverhd1 with LogGuid = Guid() }
@@ -663,16 +668,17 @@ type VhdxWriter() =
                     // Write log entry
                     let listSec4K_SBData =
                         sec4Ks.[ widx .. widx + wcnt - 1 ]
-                        |> Array.map ( fun struct( s, d ) -> struct( s, d.ToArray() ) )
+                        |> Array.map ( fun struct( s, d ) -> struct( s, PooledBuffer.Rent( d.Array, d.Offset, d.Count ) ) )
                     let logEntries = VhdxCorrupter.CreateLogEntry listSec4K_SBData 0u 1UL newLogGuid currentFileSize currentFileSize
                     do! VhdxCorrupter.WriteLogEntry fa structures.ImmHeader 0u List.empty logEntries
+                    logEntries.Return()
 
                     // Update header( Update LogGuid )
                     let! wverhd1 = VhdxCommons.UpdateHeader fa structures.ImmHeader { wverhd with LogGuid = newLogGuid }
 
                     // Write updated structures data to file
                     for struct ( sec4k, sbData ) in listSec4K_SBData do
-                        do! fa.WriteArray ( uint64 sec4k * 4096UL ) sbData
+                        do! fa.Write ( uint64 sec4k * 4096UL ) sbData.ArraySegment
 
                     // Update header ( Set LogGuid to zero )
                     let! wverhd2 = VhdxCommons.UpdateHeader fa structures.ImmHeader { wverhd1 with LogGuid = Guid() }

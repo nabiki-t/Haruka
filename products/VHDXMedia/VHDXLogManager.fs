@@ -22,9 +22,10 @@ open Haruka.Commons
 // Type definitions
 
 /// Recort type that holds the change differences output to the log.
+[<NoComparison>]
 type private PendingLogEntry = {
     // Update data
-    Updates : struct( SEC4K_T * byte[] )[];
+    Updates : struct( SEC4K_T * PooledBuffer )[];
 
     // File size.
     RequiredFileSize : uint64;
@@ -147,9 +148,10 @@ type VhdxLogManager (
                     |> min ( sec4KsCnt - index )
 
                 let updates =
-                    Array.init< struct( SEC4K_T * byte[] ) >( int count ) ( fun i ->
+                    Array.init< struct( SEC4K_T * PooledBuffer ) >( int count ) ( fun i ->
                         let sectorNumber = sec4Ks.[ int index + i ]
-                        let data = VhdxWriter.CreateBATEntryTableFrom4KSectorNumber structures.BAT sectorNumber
+                        let data = PooledBuffer.RentAndInit 4096
+                        VhdxWriter.CreateBATEntryTableFrom4KSectorNumber structures.BAT sectorNumber data.Array
                         struct ( sectorNumber, data )
                     )
 
@@ -227,9 +229,9 @@ type VhdxLogManager (
                     VhdxCorrupter.Max4KSectorCountFromLogCapacity ( m_LogLength - m_NextLogWriteOffset )
                     |> min ( sec4KsCnt - index )
 
-                let updates = Array.init< struct( SEC4K_T * byte[] ) >( int count ) ( fun i ->
+                let updates = Array.init< struct( SEC4K_T * PooledBuffer ) >( int count ) ( fun i ->
                     let struct ( sectorNumber, dataSegment ) = sec4Ks.[ int index + i ]
-                    let data = dataSegment.ToArray()
+                    let data = PooledBuffer.Rent( dataSegment.Array, dataSegment.Offset, dataSegment.Count )
                     struct ( sectorNumber, data )
                 )
 
@@ -253,7 +255,7 @@ type VhdxLogManager (
 
                 for struct ( sectorNumber, data ) in pendingEntry.Updates do
                     let fileOffset = uint64 sectorNumber * 4096UL
-                    do! m_FA.Write fileOffset ( ArraySegment data )
+                    do! m_FA.Write fileOffset data.ArraySegment
 
             // Set log GUID to zero to represent that log is cleared.
             let! wverhd = VhdxCommons.UpdateHeader m_FA m_ImmHeader { m_VarHeader with LogGuid = Guid.Empty }
@@ -262,6 +264,9 @@ type VhdxLogManager (
             // Clear log cache data.
             m_NextLogSequenceNumber <- m_NextLogSequenceNumber + 1UL
             m_NextLogWriteOffset <- 0u
+            for itr in m_PendingEntries do
+                for struct( _, d ) in itr.Updates do
+                    d.Return()
             m_PendingEntries.Clear()
         }
 
@@ -282,21 +287,24 @@ type VhdxLogManager (
     ///  If the active log does not have enough remaining capacity, it is
     ///  flushed before the supplied update is appended.
     /// </remarks>
-    member private _.WriteLogEntries ( structures : VhdxStructures ) ( updates : struct( SEC4K_T * byte[] )[] ) ( fileSizeAfterCommit : uint64 ) : Task =
+    member private _.WriteLogEntries ( structures : VhdxStructures ) ( updates : struct( SEC4K_T * PooledBuffer )[] ) ( fileSizeAfterCommit : uint64 ) : Task =
         task {
             // A new transaction is required.
             if m_VarHeader.LogGuid = Guid.Empty then
                 m_VarHeader <- { m_VarHeader with LogGuid = Guid.NewGuid() }
                 m_NextLogSequenceNumber <- m_NextLogSequenceNumber + 1UL
                 m_NextLogWriteOffset <- 0u
+                for itr in m_PendingEntries do
+                    for struct( _, d ) in itr.Updates do
+                        d.Return()
                 m_PendingEntries.Clear()
 
             let fileSizeBeforeCommit = m_FA.FileSize
             // Notice that tail value is always zero.
             let logEntry =
                 VhdxCorrupter.CreateLogEntry updates 0u m_NextLogSequenceNumber m_VarHeader.LogGuid fileSizeBeforeCommit fileSizeAfterCommit
-
             do! VhdxCorrupter.WriteLogEntry m_FA structures.ImmHeader m_NextLogWriteOffset List.empty logEntry
+            logEntry.Return()
 
             let pendingEntry = {
                 Updates = updates

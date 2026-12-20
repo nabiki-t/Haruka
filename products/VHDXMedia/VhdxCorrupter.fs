@@ -17,6 +17,7 @@ open System.Text
 open System.Threading.Tasks
 open System.Collections.Generic
 
+open Haruka.Constants
 open Haruka.Commons
 
 //=============================================================================
@@ -42,15 +43,15 @@ type VhdxCorrupter() =
     /// <returns>
     ///  Bytes array of the data sector.
     /// </returns>
-    static member CreateLogEntry_DataSector ( offset : SEC4K_T ) ( data : byte[] ) ( sequenceNumber : uint64 ) : byte[] =
+    static member CreateLogEntry_DataSector ( offset : SEC4K_T ) ( data : PooledBuffer ) ( sequenceNumber : uint64 ) : byte[] =
 
         if data.Length <> 4096 then
             raise <| ArgumentException( "data must be 4096 bytes." )
 
         let v = Array.zeroCreate<byte> 32
         Array.blit ( Encoding.UTF8.GetBytes "desc" ) 0 v 0 4
-        Array.blit data ( data.Length - 4 ) v 4 4
-        Array.blit data 0 v 8 8
+        Array.blit data.Array ( data.Length - 4 ) v 4 4
+        Array.blit data.Array 0 v 8 8
         ByteFunc.WriteU64LE v 16u ( uint64 offset * 4096UL )
         ByteFunc.WriteU64LE v 24u sequenceNumber
         v
@@ -138,48 +139,48 @@ type VhdxCorrupter() =
     ///  Created bytes array of the log log entry.
     /// </returns>
     static member CreateLogEntry
-            ( data : struct ( SEC4K_T * byte[] ) seq )
+            ( data : struct ( SEC4K_T * PooledBuffer ) seq )
             ( tail : uint32 )
             ( secnum : uint64 )
             ( logGuid : Guid )
             ( argFFO : uint64 )
-            ( argLFO : uint64 ) : byte[] =
+            ( argLFO : uint64 ) : PooledBuffer =
 
         let descNum = Seq.length data |> uint32                             // Number of descriptor
         let headerSize = VhdxCorrupter.LogEntryHeaderSizeFrom4KSecCount descNum
         let entryLength = VhdxCorrupter.LogEntrySizeFrom4KSecCount descNum   // Bytes length of the log entry.
-        let logEntry = Array.zeroCreate<byte> ( int32 entryLength )
+        let logEntry = PooledBuffer.RentAndInit ( int32 entryLength )
 
         // Entry header
-        Array.blit ( Encoding.UTF8.GetBytes "loge" ) 0 logEntry 0 4         // Signature
-        ByteFunc.WriteU32LE logEntry 4u 0u            // Checksum
-        ByteFunc.WriteU32LE logEntry 8u entryLength   // Entry length
-        ByteFunc.WriteU32LE logEntry 12u tail         // tail
-        ByteFunc.WriteU64LE logEntry 16u secnum       // Sequence number
-        ByteFunc.WriteU32LE logEntry 24u descNum      // Number of descriptors
-        ByteFunc.WriteU32LE logEntry 28u 0u           // Reserved
-        ByteFunc.WriteGuid logEntry 32u logGuid       // Log GUID
-        ByteFunc.WriteU64LE logEntry 48u argFFO       // Flashed file offset
-        ByteFunc.WriteU64LE logEntry 56u argLFO       // ast file offset
+        Array.blit ( Encoding.UTF8.GetBytes "loge" ) 0 logEntry.Array 0 4         // Signature
+        ByteFunc.WriteU32LE logEntry.Array 4u 0u            // Checksum
+        ByteFunc.WriteU32LE logEntry.Array 8u entryLength   // Entry length
+        ByteFunc.WriteU32LE logEntry.Array 12u tail         // tail
+        ByteFunc.WriteU64LE logEntry.Array 16u secnum       // Sequence number
+        ByteFunc.WriteU32LE logEntry.Array 24u descNum      // Number of descriptors
+        ByteFunc.WriteU32LE logEntry.Array 28u 0u           // Reserved
+        ByteFunc.WriteGuid logEntry.Array 32u logGuid       // Log GUID
+        ByteFunc.WriteU64LE logEntry.Array 48u argFFO       // Flashed file offset
+        ByteFunc.WriteU64LE logEntry.Array 56u argLFO       // ast file offset
 
         // descriptors
         data
         |> Seq.map ( fun struct ( o, d ) -> VhdxCorrupter.CreateLogEntry_DataSector o d secnum )
-        |> Seq.iteri ( fun idx itr -> Array.blit itr 0 logEntry ( 64 + idx * 32 ) 32 )
+        |> Seq.iteri ( fun idx itr -> Array.blit itr 0 logEntry.Array ( 64 + idx * 32 ) 32 )
 
         // Data sectores
         data
         |> Seq.iteri ( fun idx struct ( _, itr ) ->
             let pos = headerSize + uint32( idx * 4096 )
-            Array.blit ( Encoding.UTF8.GetBytes "data" ) 0 logEntry ( int32 pos ) 4
-            ByteFunc.WriteU32LE logEntry ( pos + 4u ) ( uint32 ( secnum >>> 32 ) )
-            Array.blit itr 8 logEntry ( int32 pos + 8 ) 4084
-            ByteFunc.WriteU32LE logEntry ( pos + 4092u ) ( uint32 secnum )
+            Array.blit ( Encoding.UTF8.GetBytes "data" ) 0 logEntry.Array ( int32 pos ) 4
+            ByteFunc.WriteU32LE logEntry.Array ( pos + 4u ) ( uint32 ( secnum >>> 32 ) )
+            Array.blit itr.Array 8 logEntry.Array ( int32 pos + 8 ) 4084
+            ByteFunc.WriteU32LE logEntry.Array ( pos + 4092u ) ( uint32 secnum )
         )
 
         // Update checksum
-        let checkSum = Crc32C.Compute logEntry
-        ByteFunc.WriteU32LE logEntry 4u checkSum
+        let checkSum = Crc32C.Compute logEntry.ArraySegment
+        ByteFunc.WriteU32LE logEntry.Array 4u checkSum
 
         logEntry
 
@@ -201,10 +202,10 @@ type VhdxCorrupter() =
     /// <param name="rightLogEntry">
     ///  Log entries that write correct data.
     /// </param>
-    static member WriteLogEntry ( fa : FileAccessor ) ( header : VhdxHeader ) ( offset : uint32 ) ( dummyLogEntry : byte[] list ) ( rightLogEntry: byte[] ) : Task =
+    static member WriteLogEntry ( fa : FileAccessor ) ( header : VhdxHeader ) ( offset : uint32 ) ( dummyLogEntry : PooledBuffer list ) ( rightLogEntry : PooledBuffer ) : Task =
         let rec loop ( idx : int32 ) ( pos : int32 ) ( v : byte[] ) : int32 =
             if idx < dummyLogEntry.Length then
-                Array.blit dummyLogEntry.[idx] 0 v pos dummyLogEntry.[idx].Length
+                Array.blit dummyLogEntry.[idx].Array 0 v pos dummyLogEntry.[idx].Length
                 loop ( idx + 1 ) ( pos + dummyLogEntry.[idx].Length ) v
             else
                 pos
@@ -236,23 +237,26 @@ type VhdxCorrupter() =
                 if dummyLogEntry.IsEmpty then
                     rightLogEntry
                 else
-                    let v = Array.zeroCreate<byte> totalLen
-                    Array.blit rightLogEntry 0 v ( loop 0 0 v ) rightLogEntry.Length
+                    let v = PooledBuffer.RentAndInit totalLen
+                    Array.blit rightLogEntry.Array 0 v.Array ( loop 0 0 v.Array ) rightLogEntry.Length
                     v
 
             let roffset = offset % header.LogLength
 
             if roffset + ( uint32 totalLen ) <= header.LogLength then
-                do! fa.Write ( header.LogOffset + uint64 roffset ) ( ArraySegment v )
+                do! fa.Write ( header.LogOffset + uint64 roffset ) v.ArraySegment
             else
                 let len1 = header.LogLength - roffset   // Length of the first half
                 let len2 = ( uint32 v.Length ) - len1   // Length of the second half
 
                 // first half
-                do! fa.Write ( header.LogOffset + uint64 roffset ) ( ArraySegment( v, 0, int32 len1 ) )
+                do! fa.Write ( header.LogOffset + uint64 roffset ) ( v.GetArraySegment 0 ( int32 len1 ) )
 
                 // second half
-                do! fa.Write ( header.LogOffset ) ( ArraySegment( v, int32 len1, int32 len2 ) )
+                do! fa.Write ( header.LogOffset ) ( v.GetArraySegment ( int32 len1 ) ( int32 len2 ) )
+
+            if not dummyLogEntry.IsEmpty then
+                v.Return()
         }
 
 
@@ -301,21 +305,21 @@ type VhdxCorrupter() =
                     yield
                         sectorIndices
                         |> List.map ( fun itr ->
-                            let rnddata = Array.zeroCreate<byte> 4096
-                            Random.Shared.NextBytes rnddata
+                            let rnddata = PooledBuffer.Rent 4096
+                            Random.Shared.NextBytes rnddata.Array
                             struct ( itr, rnddata )
                         )
             ]
 
             // Retrieve data from the specified 4K sectors and
             // fill in the remaining data with random numbers.
-            let sectorInfo = List< struct( SEC4K_T * byte[] ) >( sectorIndices.Length )
+            let sectorInfo = List< struct( SEC4K_T * PooledBuffer ) >( sectorIndices.Length )
             let rnddata = Array.zeroCreate<byte> 4096
             Random.Shared.NextBytes rnddata
             for itr in sectorIndices do
                 let offset = uint64 itr * 4096UL
-                let readdata = Array.zeroCreate<byte> 4096
-                do! outputFile.ReadArray offset readdata
+                let readdata = PooledBuffer.Rent 4096
+                do! outputFile.Read offset readdata.ArraySegment
                 do! outputFile.WriteArray offset rnddata
                 sectorInfo.Add ( struct ( itr, readdata ) )
 
@@ -337,4 +341,11 @@ type VhdxCorrupter() =
 
             do! VhdxCorrupter.WriteLogEntry outputFile structures.ImmHeader logOutputPos dummyLogEntry rightLogEntry
 
+            for struct( _, d ) in sectorInfo do
+                PooledBuffer.Return d
+            for itr in dummyUpdateData do
+                for struct( _, d ) in itr do
+                    PooledBuffer.Return d
+            rightLogEntry.Return()
+            dummyLogEntry |> List.iter PooledBuffer.Return
         }

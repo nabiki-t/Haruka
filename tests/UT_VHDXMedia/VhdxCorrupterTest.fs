@@ -49,18 +49,18 @@ type VhdxCorrupter_Test () =
     [<InlineData( 4095 )>]
     [<InlineData( 4097 )>]
     member _.CreateLogEntry_DataSector_001 ( len : int ) =
-        let data = Array.zeroCreate<byte> len
+        let data = PooledBuffer.Rent len
         let r =
             Assert.Throws<ArgumentException>( fun () ->
                 VhdxCorrupter.CreateLogEntry_DataSector sec4k_me.zero64 data 0UL |> ignore
             )
         Assert.StartsWith( "data must be 4096 bytes", r.Message )
 
-        let data = Array.zeroCreate<byte> 4096
-        Random.Shared.NextBytes data
+        let data = PooledBuffer.Rent 4096
+        Random.Shared.NextBytes data.Array
         let fo = 0x1122334455667000UL
         let v1 = VhdxCorrupter.CreateLogEntry_DataSector ( sec4k_me.ofUInt64 ( fo / 4096UL ) ) data 0x8899AABBCCDDEEFFUL
-        let v2 = VhdxTestFunc.GenDataDiscriptor data.[ 4092 .. 4095 ] data.[ 0 .. 7 ] fo 0x8899AABBCCDDEEFFUL
+        let v2 = VhdxTestFunc.GenDataDiscriptor ( data.GetPartialBytes 4092 4095 ) ( data.GetPartialBytes 0 7 ) fo 0x8899AABBCCDDEEFFUL
         Assert.True(( v1 = v2 ))
 
     [<Theory>]
@@ -69,8 +69,8 @@ type VhdxCorrupter_Test () =
     member _.CreateLogEntry_001 ( descCount : int ) =
         let vdata = [|
             for i = 1 to descCount - 1 do
-                let wv = Array.zeroCreate<byte> 4096
-                Random.Shared.NextBytes wv
+                let wv = PooledBuffer.Rent 4096
+                Random.Shared.NextBytes wv.Array
                 yield wv
         |]
         let entry1 =
@@ -91,12 +91,14 @@ type VhdxCorrupter_Test () =
             Descriptor =
                 vdata
                 |> Array.mapi ( fun idx itr ->
-                    TestLogDesc.Data( itr, uint64 idx * 4096UL )
+                    TestLogDesc.Data( itr.GetPartialBytes 0 4095, uint64 idx * 4096UL )
                 )
         } |]
         let v2 = VhdxTestFunc.GenLogData 0x100000 0 entry2 logguid secnum flushedFileOffset lastFileOffset
         for i = 0 to v1.Length - 1 do
             Assert.StrictEqual( v1.[i], v2.[i] )
+        vdata |> Array.iter PooledBuffer.Return
+        v1.Return()
 
     static member m_WriteLogEntry_Fail_001_data : obj[][] = [|
         [| 1u;    [||];        4096;     "Argument offset must be multiple of 4KB"; |];
@@ -118,14 +120,16 @@ type VhdxCorrupter_Test () =
             try
                 let dle =
                     dlelen
-                    |> Array.map Array.zeroCreate<byte>
+                    |> Array.map PooledBuffer.RentAndInit
                     |> Array.toList
-                let rle = Array.zeroCreate<byte> rlelen
+                let rle = PooledBuffer.RentAndInit rlelen
                 let! r = Assert.ThrowsAsync<ArgumentException>( fun () -> task {
                     let! _ = VhdxCorrupter.WriteLogEntry fa defaultImmHeader offset dle rle
                     ()
                 } )
                 Assert.StartsWith( expmsg, r.Message )
+                rle.Return()
+                dle |> List.iter PooledBuffer.Return
             finally
                 fa.Close()
                 GlbFunc.DeleteFile fname
@@ -141,13 +145,15 @@ type VhdxCorrupter_Test () =
             let fa = FileAccessor( fname, 1u, false )
             try
                 do! fa.SetFileSize 0x100000UL
-                let rle = Array.zeroCreate<byte> 8192
-                Random.Shared.NextBytes rle
+                let rle = PooledBuffer.RentAndInit 8192
+                Random.Shared.NextBytes rle.Array
                 do! VhdxCorrupter.WriteLogEntry fa defaultImmHeader offset List.Empty rle
 
-                let buf = Array.zeroCreate<byte> 8192
-                do! fa.ReadArray ( uint64 offset % 0x100000UL ) buf
-                Array.iter2 ( fun i j -> Assert.StrictEqual( i, j ) ) rle buf
+                let buf = PooledBuffer.RentAndInit 8192
+                do! fa.Read ( uint64 offset % 0x100000UL ) buf.ArraySegment
+                Assert.True( PooledBuffer.ValueEquals rle buf )
+                rle.Return()
+                buf.Return()
             finally
                 fa.Close()
                 GlbFunc.DeleteFile fname
@@ -160,8 +166,8 @@ type VhdxCorrupter_Test () =
             let fa = FileAccessor( fname, 1u, false )
             try
                 do! fa.SetFileSize 0x100000UL
-                let rle = Array.zeroCreate<byte> 8192
-                Random.Shared.NextBytes rle
+                let rle = PooledBuffer.RentAndInit 8192
+                Random.Shared.NextBytes rle.Array
                 do! VhdxCorrupter.WriteLogEntry fa defaultImmHeader 0xFF000u List.Empty rle
 
                 let buf = Array.zeroCreate<byte> 4096
@@ -172,7 +178,7 @@ type VhdxCorrupter_Test () =
                 do! fa.ReadArray 0UL buf
                 for i = 0 to 4095 do
                     Assert.StrictEqual( buf.[i], rle.[ i + 4096 ] )
-
+                rle.Return()
             finally
                 fa.Close()
                 GlbFunc.DeleteFile fname
@@ -187,12 +193,12 @@ type VhdxCorrupter_Test () =
             let fa = FileAccessor( fname, 1u, false )
             try
                 do! fa.SetFileSize 0x100000UL
-                let rle = Array.zeroCreate<byte> 4096
-                Random.Shared.NextBytes rle
+                let rle = PooledBuffer.RentAndInit 4096
+                Random.Shared.NextBytes rle.Array
                 let dle =
                     List.init dlecnt ( fun _ ->
-                        let v = Array.zeroCreate<byte> 4096
-                        Random.Shared.NextBytes v
+                        let v = PooledBuffer.RentAndInit 4096
+                        Random.Shared.NextBytes v.Array
                         v
                     )
                 do! VhdxCorrupter.WriteLogEntry fa defaultImmHeader 0u dle rle
@@ -204,6 +210,8 @@ type VhdxCorrupter_Test () =
                         Assert.StrictEqual( buf.[ i * 4096 + j ], dle.[i].[j] )
                 for i = 0 to 4095 do
                     Assert.StrictEqual( buf.[ 4096 * dlecnt + i ], rle.[i] )
+                rle.Return()
+                dle |> List.iter PooledBuffer.Return
             finally
                 fa.Close()
                 GlbFunc.DeleteFile fname
