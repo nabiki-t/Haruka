@@ -124,8 +124,10 @@ type VhdxLogManager (
                 let msg = sprintf "VhdxLogManager.UpdateBATEntries( sec4Ks.Length=%d, requiredFileSizeAfterCommit=%d )" sec4Ks.Length requiredFileSizeAfterCommit
                 g.Gen1( m_LogInfo, msg )
             )
-            let sec4KsCnt = uint32 sec4Ks.Length
+            if ( int64 requiredFileSizeAfterCommit ) < 0L then
+                raise <| VhdxMediaException( sprintf "The required file size is excessive. Size=%d" requiredFileSizeAfterCommit )
 
+            let sec4KsCnt = uint32 sec4Ks.Length
             let bat4k = structures.BAT.BATRegionOffset / 4096UL
             let bat4kCnt = structures.BAT.BATRegionLength / 4096u |> uint64
             for sectorNumber in sec4Ks do
@@ -174,6 +176,8 @@ type VhdxLogManager (
                 let msg = sprintf "VhdxLogManager.UpdateFileSize( requiredFileSizeAfterCommit=%d )" requiredFileSizeAfterCommit
                 g.Gen1( m_LogInfo, msg )
             )
+            if ( int64 requiredFileSizeAfterCommit ) < 0L then
+                raise <| VhdxMediaException( sprintf "The required file size is excessive. Size=%d" requiredFileSizeAfterCommit )
 
             // One 4K sector is required to output a log entry consisting solely of an entry header.
             if m_LogLength - m_NextLogWriteOffset < 4096u then
@@ -203,9 +207,16 @@ type VhdxLogManager (
             )
 
             let requiredFileSizeAfterCommit = m_FA.FileSize
+            sec4Ks
+            |> Array.iter ( fun struct( s, v ) -> 
+                if uint64 s >= ( requiredFileSizeAfterCommit / 4096UL ) then
+                    raise <| VhdxMediaException( sprintf "Out of range 4K sector number. 4K sector=%d" ( uint64 s ) )
+                if v.Count <> 4096 then
+                    raise <| VhdxMediaException( sprintf "Unexpected update data length. Length=%d" v.Count )
+            )
             let sec4KsCnt = uint32 sec4Ks.Length
 
-            let ps = PseudoSeqCond< uint32 >( 0u, (<) sec4KsCnt )
+            let ps = PseudoSeqCond< uint32 >( 0u, (>) sec4KsCnt )
             for index in ps do
                 // At least two 4K sectors are required to output logs.
                 if m_LogLength - m_NextLogWriteOffset < 8192u then
