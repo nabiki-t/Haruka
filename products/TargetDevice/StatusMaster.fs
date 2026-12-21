@@ -391,7 +391,10 @@ type StatusMaster(
                 | TargetGroupConf.T_MEDIA.U_DebugMedia( x ) ->
                     new DebugMedia( this, x, argKiller, lun, multiplicity ) :> IMedia
                 | TargetGroupConf.T_MEDIA.U_VHDXFile( x ) ->
-                    new VHDXFileMedia( this, x, argKiller, lun, multiplicity ) :> IMedia
+                    // Given the current implementation, this part must be executed synchronously.
+                    VHDXFileMedia.Create this x argKiller lun multiplicity
+                    |> Functions.RunTaskSynchronously
+                    :> IMedia
             r.Initialize()
             r
 

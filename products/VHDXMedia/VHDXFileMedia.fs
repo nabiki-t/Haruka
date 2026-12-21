@@ -50,7 +50,10 @@ type VHDXFileMedia
         m_Config : TargetGroupConf.T_VHDXFile,
         m_Killer : IKiller,
         m_LUN : LUN_T,
-        m_Multiplicity : uint32
+        m_Multiplicity : uint32,
+        argFileAccessors : FileAccessor [],
+        argStructures : VhdxStructures [],
+        argLogManager : VhdxLogManager
     ) as this =
 
     /// Hash value identify this instance
@@ -59,38 +62,14 @@ type VHDXFileMedia
     /// Reader-Writer lock object
     let m_Lock = RWLock()
 
-    let mutable m_FileAccessors : FileAccessor [] = [||]
-    let mutable m_Structures : VhdxStructures [] = [||]
+    // All of VHDX file accessor objects.
+    let mutable m_FileAccessors = argFileAccessors
+
+    // All of VHDX file structures.
+    let mutable m_Structures = argStructures
 
     /// VHDX log manager object
-    let m_LogManager =
-        let fa = FileAccessor( m_Config.FileName, m_Multiplicity, m_Config.WriteProtect )
-        task {
-            // load all of VHDX files and flush logs.
-            let! all = VhdxReader.ReadAllStructures fa
-            let lastidx = all.Length - 1
-            let ffa, fvs = all.[ lastidx ]
-            let! verhd1 =
-                if fvs.Log.Length > 0 && not m_Config.WriteProtect then
-                    VhdxChecker.FlushLog ffa fvs
-                else
-                    Task.FromResult fvs.LoadedVarHeader
-
-            let lm = VhdxLogManager( m_LUN, ffa, fvs.ImmHeader, verhd1 )
-
-            // Although this is earlier than the intended timing,
-            // io opend in read/write mode, data write GUID is updated at this point.
-            if m_Config.WriteProtect |> not then
-                do! lm.UpdateDataWriteGuid()
-
-            let allfa, allvs = all |> Array.unzip
-            m_FileAccessors <- allfa
-            m_Structures <- allvs
-            return lm
-        }
-        |> Functions.RunTaskSynchronously   // Due to implementation constraints, the threads here must be synchronized.
-
-
+    let m_LogManager = argLogManager
 
     /// The block size and the virtual disk size
     /// Since the constructor executes synchronously, there is no need to acquire a lock here.
@@ -118,6 +97,10 @@ type VHDXFileMedia
             let msg = ""
             g.Gen2( loginfo, "VHDXFileMedia", msg )
         )
+
+    //=========================================================================
+    // Interface method
+
 
     interface IMedia with
 
@@ -190,7 +173,7 @@ type VHDXFileMedia
                 HLogger.Trace( LogID.V_INTERFACE_CALLED, fun g -> g.Gen1( loginfo, "VHDXFileMedia.Read." ) )
 
             task {
-                do! m_Lock.WLock()
+                do! m_Lock.RLock()
                 try
                     let sw = new Stopwatch()
                     sw.Start()
@@ -462,6 +445,116 @@ type VHDXFileMedia
             // A VHDX file is a peripheral medium; no further child entities can exist beyond it.
             []
 
+    //=========================================================================
+    // Static method
+
+    static member Create
+            ( statusMaster : IStatus )
+            ( config : TargetGroupConf.T_VHDXFile )
+            ( killer : IKiller )
+            ( LUN : LUN_T )
+            ( multiplicity : uint32 ) : Task<VHDXFileMedia> =
+        task {
+            // Open specified file.
+            let fa = FileAccessor( config.FileName, multiplicity, config.WriteProtect )
+
+            // Load all of VHDX files.
+            let! all = VhdxReader.ReadAllStructures fa
+            let lastidx = all.Length - 1
+            let ffa, fvs = all.[ lastidx ]
+
+            let lm = VhdxLogManager( LUN, ffa, fvs.ImmHeader, fvs.LoadedVarHeader )
+
+            let! fvs2 =
+                // Flush any unresolved logs that existed at the time of loading.
+                if config.WriteProtect |> not then
+                    lm.FlushUnresolvedLogs fvs
+                else
+                    Task.FromResult fvs
+
+            if config.WriteProtect |> not then
+                // Although this is earlier than the intended timing,
+                // if opend in read/write mode, data write GUID is updated at this point.
+                do! lm.UpdateDataWriteGuid()
+
+                // Clear sector bitmaps
+                if fvs.VDI.HasParent then
+                    do! lm.ClearUnreferencedSB fvs2
+
+            let allfa, allvs = all |> Array.unzip
+            allvs.[lastidx] <- fvs2
+            return new VHDXFileMedia( statusMaster, config, killer, LUN, multiplicity, allfa, allvs, lm )
+        }
+
+
+    //=========================================================================
+    // Private method
+
+
+    /// <summary>
+    ///  Check whether the area to be written to the data is within the media size limits.
+    /// </summary>
+    /// <param name="mediaSize">
+    ///  Specify the media size in bytes.
+    /// </param>
+    /// <param name="blockSize">
+    ///  Specify the block length in bytes.
+    /// </param>
+    /// <param name="lba">
+    ///  LBA requested as the write start position.
+    /// </param>
+    /// <param name="offset">
+    ///  The offset for the start position of data writing. Writing is performed to ( LBA * blockSize ) + offset.
+    /// </param>
+    /// <param name="len">
+    ///  Specifies the number of bytes of data to be written.
+    /// </param>
+    /// <returns>
+    ///  Returns true if the area to be updated is within the media length limit.
+    /// </returns>
+    static member private CheckWriteRange ( mediaSize : uint64 ) ( blockSize : uint64 ) ( lba : BLKCNT64_T ) ( offset : uint64 ) ( len : uint64 ) : bool =
+        let posa = uint64 lba * blockSize
+        let posb = posa + offset
+        let posc = posb + len
+        ( posb <= mediaSize && posa < posb && offset < posb && posc <= mediaSize && posb < posc && len < posc )
+
+    /// <summary>
+    ///  Write data to the media. It is assumed that all necessary areas have already been allocated.
+    /// </summary>
+    /// <param name="vhdxfs">
+    ///  The FileAccessor object for the CHDX file.
+    /// </param>
+    /// <param name="structures">
+    ///  The VHDX structures data/
+    /// </param>
+    /// <param name="pos">
+    ///  Starting position for writing data. Specifies the byte location on the virtual disk image.
+    /// </param>
+    /// <param name="data">
+    ///  Data to write.
+    /// </param>
+    static member private WriteData ( vhdxfs : FileAccessor ) ( structures : VhdxStructures ) ( pos : uint64 ) ( data : ArraySegment<byte> ) : Task =
+        task {
+
+            let blockSize = structures.VDI.LogicalSectorSize |> Blocksize.toUInt64
+            let writeBytesLength_u64 = uint64 data.Count
+
+            // Write only the requested bytes. No payload-block-sized buffer is needed.
+            let ps = PseudoSeqCond<uint64>( 0UL, (<) writeBytesLength_u64 )
+            for bytesWritten in ps do
+                let currentByte = pos + bytesWritten
+                let struct( currentLBA, offsetInSector ) = Math.DivRem( currentByte, blockSize )
+                let struct( payloadIndex, sectorIndex ) = VhdxCommons.LBAtoPayloadBlockIndex ( blkcnt_me.ofUInt64 currentLBA ) structures
+                let payload = structures.BAT.Payloads.[ int32 payloadIndex ]
+
+                let offsetInPayload = ( uint64 sectorIndex * blockSize ) + offsetInSector
+                let bytesToWrite = min ( uint64 structures.VDI.PayloadBlockSize - offsetInPayload ) ( writeBytesLength_u64 - bytesWritten )
+                let fileOffset = payload.FileOffset + offsetInPayload
+                let sourceOffset = data.Offset + int32 bytesWritten
+                do! vhdxfs.Write fileOffset ( ArraySegment( data.Array, sourceOffset, int bytesToWrite ) )
+                ps.Next( bytesWritten + bytesToWrite )
+        }
+
 
     /// <summary>
     ///  Close all of VHDX files.
@@ -531,67 +624,3 @@ type VHDXFileMedia
                 // all range had been allocated
                 true
         loop lba
-
-    /// <summary>
-    ///  Check whether the area to be written to the data is within the media size limits.
-    /// </summary>
-    /// <param name="mediaSize">
-    ///  Specify the media size in bytes.
-    /// </param>
-    /// <param name="blockSize">
-    ///  Specify the block length in bytes.
-    /// </param>
-    /// <param name="lba">
-    ///  LBA requested as the write start position.
-    /// </param>
-    /// <param name="offset">
-    ///  The offset for the start position of data writing. Writing is performed to ( LBA * blockSize ) + offset.
-    /// </param>
-    /// <param name="len">
-    ///  Specifies the number of bytes of data to be written.
-    /// </param>
-    /// <returns>
-    ///  Returns true if the area to be updated is within the media length limit.
-    /// </returns>
-    static member private CheckWriteRange ( mediaSize : uint64 ) ( blockSize : uint64 ) ( lba : BLKCNT64_T ) ( offset : uint64 ) ( len : uint64 ) : bool =
-        let posa = uint64 lba * blockSize
-        let posb = posa + offset
-        let posc = posb + len
-        ( posb <= mediaSize && posa < posb && offset < posb && posc <= mediaSize && posb < posc && len < posc )
-
-    /// <summary>
-    ///  Write data to the media. It is assumed that all necessary areas have already been allocated.
-    /// </summary>
-    /// <param name="vhdxfs">
-    ///  The FileAccessor object for the CHDX file.
-    /// </param>
-    /// <param name="structures">
-    ///  The VHDX structures data/
-    /// </param>
-    /// <param name="pos">
-    ///  Starting position for writing data. Specifies the byte location on the virtual disk image.
-    /// </param>
-    /// <param name="data">
-    ///  Data to write.
-    /// </param>
-    static member private WriteData ( vhdxfs : FileAccessor ) ( structures : VhdxStructures ) ( pos : uint64 ) ( data : ArraySegment<byte> ) : Task =
-        task {
-
-            let blockSize = structures.VDI.LogicalSectorSize |> Blocksize.toUInt64
-            let writeBytesLength_u64 = uint64 data.Count
-
-            // Write only the requested bytes. No payload-block-sized buffer is needed.
-            let ps = PseudoSeqCond<uint64>( 0UL, (<) writeBytesLength_u64 )
-            for bytesWritten in ps do
-                let currentByte = pos + bytesWritten
-                let struct( currentLBA, offsetInSector ) = Math.DivRem( currentByte, blockSize )
-                let struct( payloadIndex, sectorIndex ) = VhdxCommons.LBAtoPayloadBlockIndex ( blkcnt_me.ofUInt64 currentLBA ) structures
-                let payload = structures.BAT.Payloads.[ int32 payloadIndex ]
-
-                let offsetInPayload = ( uint64 sectorIndex * blockSize ) + offsetInSector
-                let bytesToWrite = min ( uint64 structures.VDI.PayloadBlockSize - offsetInPayload ) ( writeBytesLength_u64 - bytesWritten )
-                let fileOffset = payload.FileOffset + offsetInPayload
-                let sourceOffset = data.Offset + int32 bytesWritten
-                do! vhdxfs.Write fileOffset ( ArraySegment( data.Array, sourceOffset, int bytesToWrite ) )
-                ps.Next( bytesWritten + bytesToWrite )
-        }

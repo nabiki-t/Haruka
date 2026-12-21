@@ -14,6 +14,7 @@ namespace Haruka.Media.VhdxUtil
 
 open System
 open System.Threading.Tasks
+open System.Collections.Generic
 
 open Haruka.Constants
 open Haruka.Commons
@@ -92,8 +93,37 @@ type VhdxLogManager (
             g.Gen2( m_LogInfo, "VhdxLogManager", m_FA.FileName )
         )
 
+    //=========================================================================
+    // property
+
     /// property of m_VarHeader
     member _.VarHeader = m_VarHeader
+
+    //=========================================================================
+    // Public method
+
+    /// <summary>
+    ///  If there are unresolved logs, perform log replay.
+    /// </summary>
+    /// <param name="structures">
+    ///  VHDX structure data for the VHDX file.
+    /// </param>
+    /// <returns>
+    ///  Updated VHDX structure data.
+    /// </returns>
+    member _.FlushUnresolvedLogs ( structures : VhdxStructures ) : Task<VhdxStructures> =
+        task {
+            if structures.Log.IsEmpty |> not then
+                let! h = VhdxChecker.FlushLog m_FA structures
+                m_VarHeader <- h
+                return {
+                    structures with
+                        LoadedVarHeader = h;
+                        Log = List.empty;
+                }
+            else
+                return structures
+        }
 
     /// Update DataWriteGuid value
     member _.UpdateDataWriteGuid() : Task =
@@ -105,6 +135,25 @@ type VhdxLogManager (
             }
             let! wverhd = VhdxCommons.UpdateHeader m_FA m_ImmHeader newhd
             m_VarHeader <- wverhd
+        }
+
+    /// <summary>
+    ///  Set an appropriate value for sector bitmaps that are not referenced.
+    /// </summary>
+    /// <param name="structures">
+    ///  VHDX structures data. The value of BAT is updated.
+    /// </param>
+    member _.ClearUnreferencedSB ( structures : VhdxStructures ) : Task =
+        task {
+            let d = Dictionary< SEC4K_T, ArraySegment<byte> >()
+            VhdxWriter.ClearUnreferencedSB structures d
+            if d.Count > 0 then
+                let updated4KSecsForSB =
+                    d
+                    |> Seq.map ( fun itr -> struct( itr.Key, itr.Value ) )
+                    |> Seq.toArray
+                let! h = VhdxWriter.WriteUpdatedSB m_FA structures m_VarHeader updated4KSecsForSB
+                m_VarHeader <- h
         }
 
     /// <summary>
@@ -269,6 +318,9 @@ type VhdxLogManager (
                     d.Return()
             m_PendingEntries.Clear()
         }
+
+    //=========================================================================
+    // Private method
 
     /// <summary>
     ///  Output log entries.
