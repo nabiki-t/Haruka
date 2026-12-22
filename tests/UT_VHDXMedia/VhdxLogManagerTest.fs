@@ -458,4 +458,87 @@ type VhdxLogManager_Test () =
             Assert.True(( str.BAT = str3.BAT ))
         } )
 
+    [<Fact>]
+    member _.FlushUnresolvedLogs_001 () =
+        VhdxTestFunc.CreateDynamicVHDXFileAndTest ( fun fa -> task {
+            let! str = VhdxReader.ReadVhdx fa
+            let logManager = VhdxLogManager( lun_me.zero, fa, str.ImmHeader, str.LoadedVarHeader )
+            let originalHeader = logManager.VarHeader
+
+            let! result = logManager.FlushUnresolvedLogs str
+
+            Assert.True(( str = result ))
+            Assert.Empty result.Log
+            Assert.StrictEqual( str.LoadedVarHeader, result.LoadedVarHeader )
+            Assert.StrictEqual( originalHeader, logManager.VarHeader )
+        } )
+
+    [<Fact>]
+    member _.FlushUnresolvedLogs_002 () =
+        VhdxTestFunc.CreateDynamicVHDXFileAndTest ( fun fa -> task {
+            let rndFileName = Path.GetTempFileName()
+            try
+                // Allocate the first payload block and write random data to the payload.
+                GlbFunc.CreateRandomFile rndFileName 0x100000L
+                do! VhdxWriter.Write fa rndFileName blkcnt_me.zero64
+
+                // Generate unresolved log data.
+                let! str = VhdxReader.ReadVhdx fa
+                let logManager = VhdxLogManager( lun_me.zero, fa, str.ImmHeader, str.LoadedVarHeader )
+                let sector = str.BAT.Payloads.[0].FileOffset / 4096UL |> sec4k_me.ofUInt64
+                let updateData = Array.create<byte> 4096 0xA5uy
+                do! logManager.UpdateGenericStructesData str [| struct( sector, ArraySegment<byte>( updateData ) ) |]
+
+                let! unresolved = VhdxReader.ReadVhdx fa
+                Assert.StrictEqual( 1, unresolved.Log.Length )
+
+                // flush
+                let! result = logManager.FlushUnresolvedLogs unresolved
+
+                Assert.Empty result.Log
+                Assert.True(( result.LoadedVarHeader.SequenceNumber > unresolved.LoadedVarHeader.SequenceNumber ))
+                Assert.StrictEqual( result.LoadedVarHeader, logManager.VarHeader )
+                Assert.StrictEqual( Guid.Empty, result.LoadedVarHeader.LogGuid )
+
+                let! afterFlush = VhdxReader.ReadVhdx fa
+                Assert.Empty afterFlush.Log
+                Assert.StrictEqual( Guid.Empty, afterFlush.LoadedVarHeader.LogGuid )
+
+                let actualData = Array.zeroCreate<byte> 4096
+                do! fa.ReadArray str.BAT.Payloads.[0].FileOffset actualData
+                Assert.True(( updateData |> Array.forall2 ( fun expected actual -> expected = actual ) actualData ))
+            finally
+                GlbFunc.DeleteFile rndFileName
+        } )
+
+    [<Fact>]
+    member _.FlushUnresolvedLogs_Fail_001 () =
+        VhdxTestFunc.CreateDynamicVHDXFileAndTest ( fun fa -> task {
+            let! str = VhdxReader.ReadVhdx fa
+            let logManager = VhdxLogManager( lun_me.zero, fa, str.ImmHeader, str.LoadedVarHeader )
+            let originalHeader = logManager.VarHeader
+            let invalidLogEntry : LogEntry = {
+                Signature = 0u;
+                Checksum = 0u;
+                EntryLength = 4096u;
+                Tail = 0u;
+                SequenceNumber = str.LoadedVarHeader.SequenceNumber;
+                DescriptorCount = 0u;
+                LogGuid = Guid.NewGuid();
+                FlushedFileOffset = fa.FileSize;
+                LastFileOffset = 0x8000000000000000UL;
+                Descriptors = List.empty;
+                DataSectors = List.empty;
+            }
+            let structures = { str with Log = [ invalidLogEntry ] }
+
+            let! ex =
+                Assert.ThrowsAsync<ArgumentOutOfRangeException>( fun () ->
+                    logManager.FlushUnresolvedLogs structures
+                )
+
+            Assert.Contains( "The size value is excessive.", ex.Message )
+            Assert.StrictEqual( originalHeader, logManager.VarHeader )
+        } )
+
 

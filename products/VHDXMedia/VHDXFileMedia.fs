@@ -263,11 +263,26 @@ type VHDXFileMedia
                     m_ReadTickCounter.AddCount d sw.ElapsedTicks
 
                     do! m_Lock.Release()
+                    return buffer.Count
+
                 with
+                | :? VhdxMediaException as x ->
+                    do! m_Lock.Release()
+                    // Set the ACA state.
+                    let errmsg =
+                        sprintf "Unexpected VHDX media exception. Filename=%s, Message=%s"
+                                ( x.FileName |> Option.defaultValue "" ) x.Message
+                    HLogger.ACAException( loginfo, SenseKeyCd.MEDIUM_ERROR, ASCCd.UNRECOVERED_READ_ERROR, errmsg )
+                    return raise <| SCSIACAException ( source, true, SenseKeyCd.MEDIUM_ERROR, ASCCd.UNRECOVERED_READ_ERROR, errmsg )
+
+                | :? SCSIACAException ->
+                    do! m_Lock.Release()
+                    // The log message has already been output.
+                    return reraise()
+
                 | _ ->
                     do! m_Lock.Release()
-
-                return 0
+                    return reraise()
             }
 
         // ------------------------------------------------------------------------
@@ -347,11 +362,27 @@ type VHDXFileMedia
                     m_WriteTickCounter.AddCount d sw.ElapsedTicks
 
                     do! m_Lock.Release()
+                    return data.Count
+
                 with
+                | :? VhdxMediaException as x ->
+                    do! m_Lock.Release()
+                    // Set the ACA state.
+                    let errmsg =
+                        sprintf "Unexpected VHDX media exception. Filename=%s, Message=%s"
+                                ( x.FileName |> Option.defaultValue "" ) x.Message
+                    HLogger.ACAException( loginfo, SenseKeyCd.MEDIUM_ERROR, ASCCd.WRITE_ERROR, errmsg )
+                    return raise <| SCSIACAException ( source, true, SenseKeyCd.MEDIUM_ERROR, ASCCd.WRITE_ERROR, errmsg )
+
+                | :? SCSIACAException ->
+                    do! m_Lock.Release()
+                    // The log message has already been output.
+                    return reraise()
+
                 | _ ->
                     do! m_Lock.Release()
-
-                return data.Count
+                    return reraise()
+                    
             }
 
         // ------------------------------------------------------------------------
@@ -448,42 +479,74 @@ type VHDXFileMedia
     //=========================================================================
     // Static method
 
+    /// <summary>
+    ///  Create instance of VHDXFileMedia class.
+    /// </summary>
+    /// <param name="statusMaster">
+    ///  Interface of StatusMaster instance.
+    /// </param>
+    /// <param name="smObjID">
+    ///  Object ID of the StatusMaster. This is used for log output.
+    /// </param>
+    /// <param name="config">
+    ///  Configuration of this VHDX media
+    /// </param>
+    /// <param name="killer">
+    ///  Killer object that notice terminate request to this object.
+    /// </param>
+    /// <param name="LUN">
+    ///  LUN of LU which access to this media.
+    /// </param>
+    /// <param name="multiplicity">
+    ///   Maximum number of simultaneous accesses.
+    /// </param>
     static member Create
             ( statusMaster : IStatus )
+            ( smObjID : OBJIDX_T )
             ( config : TargetGroupConf.T_VHDXFile )
             ( killer : IKiller )
             ( LUN : LUN_T )
             ( multiplicity : uint32 ) : Task<VHDXFileMedia> =
         task {
-            // Open specified file.
-            let fa = FileAccessor( config.FileName, multiplicity, config.WriteProtect )
+            let loginfo = struct( smObjID, ValueNone, ValueNone, ValueSome( LUN ) )
+            try
+                HLogger.Trace( LogID.I_TRY_OPEN_FILE, fun g -> g.Gen1( loginfo, config.FileName ) )
 
-            // Load all of VHDX files.
-            let! all = VhdxReader.ReadAllStructures fa
-            let lastidx = all.Length - 1
-            let ffa, fvs = all.[ lastidx ]
+                // Open specified file.
+                let fa = FileAccessor( config.FileName, multiplicity, config.WriteProtect )
 
-            let lm = VhdxLogManager( LUN, ffa, fvs.ImmHeader, fvs.LoadedVarHeader )
+                // Load all of VHDX files.
+                let! all = VhdxReader.ReadAllStructures fa
+                let lastidx = all.Length - 1
+                let ffa, fvs = all.[ lastidx ]
 
-            let! fvs2 =
-                // Flush any unresolved logs that existed at the time of loading.
+                let lm = VhdxLogManager( LUN, ffa, fvs.ImmHeader, fvs.LoadedVarHeader )
+
+                let! fvs2 =
+                    // Flush any unresolved logs that existed at the time of loading.
+                    if config.WriteProtect |> not then
+                        lm.FlushUnresolvedLogs fvs
+                    else
+                        Task.FromResult fvs
+
                 if config.WriteProtect |> not then
-                    lm.FlushUnresolvedLogs fvs
-                else
-                    Task.FromResult fvs
+                    // Although this is earlier than the intended timing,
+                    // if opend in read/write mode, data write GUID is updated at this point.
+                    do! lm.UpdateDataWriteGuid()
 
-            if config.WriteProtect |> not then
-                // Although this is earlier than the intended timing,
-                // if opend in read/write mode, data write GUID is updated at this point.
-                do! lm.UpdateDataWriteGuid()
+                    // Clear sector bitmaps
+                    if fvs.VDI.HasParent then
+                        do! lm.ClearUnreferencedSB fvs2
 
-                // Clear sector bitmaps
-                if fvs.VDI.HasParent then
-                    do! lm.ClearUnreferencedSB fvs2
+                let allfa, allvs = all |> Array.unzip
+                allvs.[lastidx] <- fvs2
 
-            let allfa, allvs = all |> Array.unzip
-            allvs.[lastidx] <- fvs2
-            return new VHDXFileMedia( statusMaster, config, killer, LUN, multiplicity, allfa, allvs, lm )
+                HLogger.Trace( LogID.I_FILE_OPENED, fun g -> g.Gen1( loginfo, config.FileName ) )
+                return new VHDXFileMedia( statusMaster, config, killer, LUN, multiplicity, allfa, allvs, lm )
+            with
+            | :? VhdxMediaException as x ->
+                HLogger.Trace( LogID.E_FILE_OPEN_ERROR, fun g -> g.Gen3( loginfo, config.FileName, "VhdxMediaException", x.Message ) )
+                return reraise()
         }
 
 
