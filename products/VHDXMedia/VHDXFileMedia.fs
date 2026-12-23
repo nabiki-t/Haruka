@@ -500,7 +500,7 @@ type VHDXFileMedia
     /// <param name="multiplicity">
     ///   Maximum number of simultaneous accesses.
     /// </param>
-    static member Create
+    static member CreateInstance
             ( statusMaster : IStatus )
             ( smObjID : OBJIDX_T )
             ( config : TargetGroupConf.T_VHDXFile )

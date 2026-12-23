@@ -541,4 +541,68 @@ type VhdxLogManager_Test () =
             Assert.StrictEqual( originalHeader, logManager.VarHeader )
         } )
 
+    static member m_ClearUnreferencedSB_001_data : obj[][] = [|
+        [| BatEntryStatePB.PayloadNotPresent;       0xA5uy; 0x00uy; true;  |]
+        [| BatEntryStatePB.PayloadNotPresent;       0x00uy; 0x00uy; false; |]
+        [| BatEntryStatePB.PayloadUndefined;        0xA5uy; 0x00uy; true;  |]
+        [| BatEntryStatePB.PayloadUndefined;        0x00uy; 0x00uy; false; |]
+        [| BatEntryStatePB.PayloadZero;             0xA5uy; 0xFFuy; true;  |]
+        [| BatEntryStatePB.PayloadZero;             0xFFuy; 0xFFuy; false; |]
+        [| BatEntryStatePB.PayloadUnapped;          0xA5uy; 0x00uy; true;  |]
+        [| BatEntryStatePB.PayloadUnapped;          0x00uy; 0x00uy; false; |]
+        [| BatEntryStatePB.PayloadFullyPresent;     0xA5uy; 0xFFuy; true;  |]
+        [| BatEntryStatePB.PayloadFullyPresent;     0xFFuy; 0xFFuy; false; |]
+        [| BatEntryStatePB.PayloadPartiallyPresent; 0xA5uy; 0xA5uy; false; |]
+        [| BatEntryStatePB.PayloadPartiallyPresent; 0xFFuy; 0xFFuy; false; |]
+    |]
+
+    [<Theory>]
+    [<MemberData( "m_ClearUnreferencedSB_001_data" )>]
+    member _.ClearUnreferencedSB_001 ( pbs : BatEntryStatePB ) ( initsb : byte ) ( expsb : byte ) ( upflg : bool ) =
+        VhdxTestFunc.CreateDifferencingVHDXFileAndTest 0x4000000UL Blocksize.BS_512 0x100000u 0x100000u ( fun _ fa -> task {
+            let! str = VhdxReader.ReadVhdx fa
+            let logManager = VhdxLogManager( lun_me.zero, fa, str.ImmHeader, str.LoadedVarHeader )
+            let loadedSeq = str.LoadedVarHeader.SequenceNumber
+
+            // Change the status of payload block 0.
+            // Set everything else to PartiallyPresent.
+            for i = 0 to str.BAT.Payloads.Length - 1 do
+                str.BAT.Payloads.[i] <- { str.BAT.Payloads.[i] with State = BatEntryStatePB.PayloadPartiallyPresent }
+            str.BAT.Payloads.[0] <- { str.BAT.Payloads.[0] with State = pbs }
+            for j = 0 to 255 do
+                str.BAT.SectorBitmap.[0].Bitmap.[j] <- initsb
+
+            do! logManager.ClearUnreferencedSB str
+
+            for j = 0 to 255 do
+                Assert.StrictEqual( expsb, str.BAT.SectorBitmap.[0].Bitmap.[j] )
+
+            if upflg then
+                Assert.StrictEqual( loadedSeq + 5UL, logManager.VarHeader.SequenceNumber )
+                Assert.StrictEqual( Guid.Empty, logManager.VarHeader.LogGuid )
+                let buf = Array.zeroCreate<byte> 4096
+                do! fa.ReadArray str.BAT.SectorBitmap.[0].FileOffset buf
+                for j = 0 to 255 do
+                    Assert.StrictEqual( expsb, buf.[j] )
+            else
+                Assert.StrictEqual( loadedSeq + 1UL, logManager.VarHeader.SequenceNumber )
+                Assert.StrictEqual( Guid.Empty, logManager.VarHeader.LogGuid )
+                let buf = Array.zeroCreate<byte> 4096
+                do! fa.ReadArray str.BAT.SectorBitmap.[0].FileOffset buf
+                for j = 0 to 255 do
+                    Assert.StrictEqual( 0x00uy, buf.[j] )
+        } )
+
+    [<Fact>]
+    member _.ClearUnreferencedSB_Fail_001 () =
+        VhdxTestFunc.CreateDynamicVHDXFileAndTest ( fun fa -> task {
+            let! str = VhdxReader.ReadVhdx fa
+            let logManager = VhdxLogManager( lun_me.zero, fa, str.ImmHeader, str.LoadedVarHeader )
+            let! ex =
+                Assert.ThrowsAsync<VhdxMediaException>( fun () ->
+                    logManager.ClearUnreferencedSB str
+                )
+            Assert.StartsWith( "The sector bitmap cannot be updated unless it is a differencing VHDX file", ex.Message )
+            Assert.StrictEqual( str.LoadedVarHeader.SequenceNumber + 1UL, logManager.VarHeader.SequenceNumber )
+        } )
 

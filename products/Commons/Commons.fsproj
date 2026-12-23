@@ -71,6 +71,7 @@
     <Compile Include="FileAccessor.fs" />
     <Compile Include="RWLock.fs" />
     <Compile Include="Crc32C.fs" />
+    <Compile Include="Timer.fs" />
   </ItemGroup>
 
   <ItemGroup>
