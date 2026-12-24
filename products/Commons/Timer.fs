@@ -28,6 +28,24 @@ open System.Threading.Tasks
 ///  it must not be restarted using the same instance.
 ///  Similarly, the Start method must not be called multiple times.
 /// </remarks>
+/// <example><code><![CDATA[
+///  type CFoo( m_Timer : IHTimer<int> ) as this =
+///      do
+///          m_Timer.Start this.OnTimer 0
+///      member private this.OnTimer ( v : int ) =
+///          task {
+///              printfn "OnTimer : %d" v
+///              return v + 1
+///          }
+///
+///  let t1 = HTimer<int>( 1000 )
+///  let foo1 = CFoo( t1 )           // "OnTimer……" continues to be displayed every second.
+///  ( t1 :> IHTimer<int> ).Stop()   // The output "OnTimer……" stops.
+///
+///  let t2 = HManualTimer<int>()
+///  let foo2 = CFoo( t2 )
+///  t2.Trigger()                    // "OnTimer……" is output each time the Trigger method is called.
+/// ]]></code></example>
 type IHTimer<'T> =
 
     /// <summary>

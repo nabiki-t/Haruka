@@ -66,6 +66,7 @@
     <Compile Include="FileAccessorTest.fs" />
     <Compile Include="RWLockTest.fs" />
     <Compile Include="Crc32C_Test.fs" />
+    <Compile Include="TimerTest.fs" />
     <Compile Include="main.fs" />
   </ItemGroup>
 

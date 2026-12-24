@@ -128,7 +128,7 @@ type VHDXFileMedia
             // Nothing to do
 
         // ------------------------------------------------------------------------
-        // Implementation of Finalize method
+        // Implementation of Closing method
         override _.Closing() : unit =
             let loginfo = struct( m_ObjID, ValueNone, ValueNone, ValueSome( m_LUN ) )
             if HLogger.IsVerbose then
@@ -280,8 +280,9 @@ type VHDXFileMedia
                     // The log message has already been output.
                     return reraise()
 
-                | _ ->
+                | _ as x ->
                     do! m_Lock.Release()
+                    HLogger.Trace( LogID.E_UNEXPECTED_ERROR, fun g -> g.Gen2( loginfo, x.GetType().ToString(), x.Message ) )
                     return reraise()
             }
 
@@ -379,8 +380,9 @@ type VHDXFileMedia
                     // The log message has already been output.
                     return reraise()
 
-                | _ ->
+                | _ as x ->
                     do! m_Lock.Release()
+                    HLogger.Trace( LogID.E_UNEXPECTED_ERROR, fun g -> g.Gen2( loginfo, x.GetType().ToString(), x.Message ) )
                     return reraise()
                     
             }
@@ -624,16 +626,23 @@ type VHDXFileMedia
     /// </summary>
     member private _.CloseAllFiles() : Task =
         task {
+            let loginfo = struct( m_ObjID, ValueNone, ValueNone, ValueSome( m_LUN ) )
             do! m_Lock.WLock()
+
+            HLogger.Trace( LogID.I_TRY_CLOSE_FILE, fun g -> g.Gen1( loginfo, m_Config.FileName ) )
             try
+                do! m_LogManager.Flush()
+
                 for fs in m_FileAccessors do
                     fs.Close()
                 m_FileAccessors <- [||]
                 m_Structures <- [||]
                 do! m_Lock.Release()
             with
-            | _ ->
+            | _ as x ->
                 do! m_Lock.Release()
+                HLogger.Trace( LogID.E_UNEXPECTED_ERROR, fun g -> g.Gen2( loginfo, x.GetType().ToString(), x.Message ) )
+                reraise()
         }
 
     /// <summary>
