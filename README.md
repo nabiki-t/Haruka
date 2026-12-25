@@ -47,18 +47,18 @@ Run the client:
 
 When the client starts, you see this screen:
 
-![](doc/clientgui_001.png)
+![](docs/user/clientgui_001.png)
 
 Choose menu "connection" → "Login".
 
-![](doc/clientgui_002.png)
+![](docs/user/clientgui_002.png)
 
 Enter the controller directory path, or enter controller host and TCP port  
 (default ::1 and 28260). Then press the "Login" button.
 
 If connection works, you see this screen:
 
-![](doc/clientgui_003.png)
+![](docs/user/clientgui_003.png)
 
 Use the GUI to make storage configurations and start target devices.
 
