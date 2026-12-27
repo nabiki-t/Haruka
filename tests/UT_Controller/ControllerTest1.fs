@@ -1912,6 +1912,7 @@ type Controller_Test1 () =
 
             c1.Close()
             con1.Close()
+            GlbFunc.DeleteDir tddname
         }
 
     [<Fact>]

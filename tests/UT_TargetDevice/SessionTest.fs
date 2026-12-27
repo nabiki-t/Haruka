@@ -20,7 +20,6 @@ open System.Collections.Generic
 open System.Collections.Immutable
 
 open Xunit
-open Xunit.Abstractions
 
 open Haruka.Constants
 open Haruka.Commons

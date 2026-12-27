@@ -791,6 +791,8 @@ type FileAccessorTest() =
             let sm = new SemaphoreSlim( 1 )
             sm.Wait()
             let mutable cnt = 0
+            let maxTh = Constants.LU_MAX_MULTIPLICITY
+            ThreadPool.SetMinThreads( int Constants.LU_MAX_MULTIPLICITY, int Constants.LU_MAX_MULTIPLICITY ) |> ignore
 
             let fc ( fn : string ) ( fm : FileMode ) ( fa : FileAccess ) ( fs : FileShare ) : Stream =
                 new Stream_Stub(
@@ -802,9 +804,9 @@ type FileAccessorTest() =
                     p_FlushAsync = ( fun _ -> Task.FromResult() ),
                     p_Close = ( fun _ -> () )
                 )
-            let fa = FileAccessor( "a.txt", Constants.LU_MAX_MULTIPLICITY, false, fc, fun _ -> true )
+            let fa = FileAccessor( "a.txt", maxTh, false, fc, fun _ -> true )
 
-            for _ = 1 to int32 Constants.LU_MAX_MULTIPLICITY do
+            for _ = 1 to int32 maxTh do
                 fun () ->
                     task {
                         do! fa.SetFileSize 1UL
@@ -812,7 +814,7 @@ type FileAccessorTest() =
                 |> Functions.StartTask
 
             do! Task.Delay 5
-            while cnt < int32 Constants.LU_MAX_MULTIPLICITY do
+            while cnt < int32 maxTh do
                 do! Task.Delay 5
 
             let! e =
@@ -821,7 +823,7 @@ type FileAccessorTest() =
                 } )
             Assert.StartsWith( "No available stream", e.Message )
 
-            for _ = 1 to int32 Constants.LU_MAX_MULTIPLICITY do
+            for _ = 1 to int32 maxTh do
                 sm.Release() |> ignore
             fa.Close()
         }

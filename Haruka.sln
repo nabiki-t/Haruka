@@ -52,6 +52,7 @@ Project("{F2A71F9B-5D33-465A-A702-920D77279786}") = "IT_ISCSI", "tests\IT_ISCSI\
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "01 Solution Items", "01 Solution Items", "{2022CB0F-8BAF-F49E-0C48-8EF4C96EC109}"
 	ProjectSection(SolutionItems) = preProject
+		AGENTS.md = AGENTS.md
 		LICENSE.txt = LICENSE.txt
 		README.md = README.md
 	EndProjectSection
