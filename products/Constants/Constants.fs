@@ -2029,8 +2029,17 @@ module Constants =
     let LU_DEF_OPTIMAL_TRANSFER_LENGTH : uint32 =
         16u
 
+    /// Maximum number of snapshots for VHDX media
     let VHDX_MEDIA_MAX_SNAPSHOT_COUNT : int32 =
         32
+
+    /// Flush the update log if the idle time exceeds the specified threshold.
+    let VHDX_LOG_FLUSH_IDLE_TIMEOUT : int64 =
+        180000L // 3 minute
+
+    /// Interval for checking whether the update log can be flushed.
+    let VHDX_LOG_FLUSH_CHECK_INTERVAL : int64 =
+        5000L   // 5 second
 
     //=============================================================================
     // Constants convertion functions

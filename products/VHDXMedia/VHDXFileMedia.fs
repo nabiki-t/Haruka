@@ -1,7 +1,7 @@
 //=============================================================================
 // Haruka Software Storage.
-// VHDXFileMedia.fs : Defines VHDXMedia class.
-// VHDXFileMedia class implement VHDX file block device functionality.
+// VhdxFileMedia.fs : Defines VHDXMedia class.
+// VhdxFileMedia class implement VHDX file block device functionality.
 // 
 
 //=============================================================================
@@ -44,7 +44,22 @@ open Haruka.Media.VhdxUtil
 /// <param name="m_Multiplicity">
 ///   Maximum number of simultaneous accesses.
 /// </param>
-type VHDXFileMedia
+/// <param name="argFileAccessors">
+///   FileAccessor objects for reading and writing VHDX files.
+/// </param>
+/// <param name="argStructures">
+///   Structures data for the VHDX files.
+/// </param>
+/// <param name="m_LogManager">
+///   The VHDX log manager object.
+/// </param>
+/// <param name="m_LogFlushTimer">
+///   A timer object that controls the timing for flushing the update log.
+/// </param>
+/// <param name="m_LogFlushIdleTimeout">
+///   Minimum idle time to wait before flushing the update log.
+/// </param>
+type VhdxFileMedia
     (
         m_StatusMaster : IStatus,
         m_Config : TargetGroupConf.T_VHDXFile,
@@ -53,7 +68,9 @@ type VHDXFileMedia
         m_Multiplicity : uint32,
         argFileAccessors : FileAccessor [],
         argStructures : VhdxStructures [],
-        argLogManager : VhdxLogManager
+        m_LogManager : VhdxLogManager,
+        m_LogFlushTimer : IHTimer<unit>,
+        m_LogFlushIdleTimeout : int64
     ) as this =
 
     /// Hash value identify this instance
@@ -62,14 +79,14 @@ type VHDXFileMedia
     /// Reader-Writer lock object
     let m_Lock = RWLock()
 
-    // All of VHDX file accessor objects.
+    /// All of VHDX file accessor objects.
     let mutable m_FileAccessors = argFileAccessors
 
-    // All of VHDX file structures.
+    /// All of VHDX file structures.
     let mutable m_Structures = argStructures
 
-    /// VHDX log manager object
-    let m_LogManager = argLogManager
+    /// Tick ​​count at the time of last access
+    let mutable m_LastAccessTick = Environment.TickCount64
 
     /// The block size and the virtual disk size
     /// Since the constructor executes synchronously, there is no need to acquire a lock here.
@@ -97,6 +114,7 @@ type VHDXFileMedia
             let msg = ""
             g.Gen2( loginfo, "VHDXFileMedia", msg )
         )
+        m_LogFlushTimer.Start ( this.OnTimer ) ()
 
     //=========================================================================
     // Interface method
@@ -125,6 +143,7 @@ type VHDXFileMedia
                     let loginfo = struct( m_ObjID, ValueNone, ValueNone, ValueSome( m_LUN ) )
                     g.Gen1( loginfo, "VHDXFileMedia.Initialize." )
                 )
+            Volatile.Write( &m_LastAccessTick, Environment.TickCount64 )
             // Nothing to do
 
         // ------------------------------------------------------------------------
@@ -171,6 +190,8 @@ type VHDXFileMedia
             let loginfo = struct( m_ObjID, ValueSome( source ), ValueSome( initiatorTaskTag ), ValueSome( m_LUN ) )
             if HLogger.IsVerbose then
                 HLogger.Trace( LogID.V_INTERFACE_CALLED, fun g -> g.Gen1( loginfo, "VHDXFileMedia.Read." ) )
+
+            Volatile.Write( &m_LastAccessTick, Environment.TickCount64 )
 
             task {
                 do! m_Lock.RLock()
@@ -306,6 +327,8 @@ type VHDXFileMedia
                 HLogger.ACAException( loginfo, SenseKeyCd.DATA_PROTECT, ASCCd.WRITE_PROTECTED, errmsg )
                 raise <| SCSIACAException ( source, true, SenseKeyCd.DATA_PROTECT, ASCCd.WRITE_PROTECTED, errmsg )
 
+            Volatile.Write( &m_LastAccessTick, Environment.TickCount64 )
+
             task {
                 do! m_Lock.RLock()
                 try
@@ -327,7 +350,7 @@ type VHDXFileMedia
                     let writeBlockLength = writeEndBlockPos - writeStartBlockPos
 
                     // Check specified range is in media file.
-                    if VHDXFileMedia.CheckWriteRange m_VirtualDiskSize blockSize_u64 argLBA offset writeBytesLength_u64 then
+                    if VhdxFileMedia.CheckWriteRange m_VirtualDiskSize blockSize_u64 argLBA offset writeBytesLength_u64 then
                         let errmsg = 
                             sprintf
                                 "Out of media capacity. BlockSize=%d, VirtualDiskSize=%d, RequestedLBA=%d, RequestedOffset=%d, RequestedBytesCount=%d"
@@ -355,7 +378,7 @@ type VHDXFileMedia
                         do! m_LogManager.UpdateGenericStructesData curStr updatedSB4K
 
                     // Write the data to allocated payload blocks.
-                    do! VHDXFileMedia.WriteData curFA curStr writeStartBytePos data
+                    do! VhdxFileMedia.WriteData curFA curStr writeStartBytePos data
 
                     sw.Stop()
                     let d = DateTime.UtcNow
@@ -508,7 +531,7 @@ type VHDXFileMedia
             ( config : TargetGroupConf.T_VHDXFile )
             ( killer : IKiller )
             ( LUN : LUN_T )
-            ( multiplicity : uint32 ) : Task<VHDXFileMedia> =
+            ( multiplicity : uint32 ) : Task<VhdxFileMedia> =
         task {
             let loginfo = struct( smObjID, ValueNone, ValueNone, ValueSome( LUN ) )
             try
@@ -544,7 +567,8 @@ type VHDXFileMedia
                 allvs.[lastidx] <- fvs2
 
                 HLogger.Trace( LogID.I_FILE_OPENED, fun g -> g.Gen1( loginfo, config.FileName ) )
-                return new VHDXFileMedia( statusMaster, config, killer, LUN, multiplicity, allfa, allvs, lm )
+                let timer = HTimer<unit>( Constants.VHDX_LOG_FLUSH_CHECK_INTERVAL )
+                return new VhdxFileMedia( statusMaster, config, killer, LUN, multiplicity, allfa, allvs, lm, timer, Constants.VHDX_LOG_FLUSH_IDLE_TIMEOUT )
             with
             | :? VhdxMediaException as x ->
                 HLogger.Trace( LogID.E_FILE_OPEN_ERROR, fun g -> g.Gen3( loginfo, config.FileName, "VhdxMediaException", x.Message ) )
@@ -696,3 +720,12 @@ type VHDXFileMedia
                 // all range had been allocated
                 true
         loop lba
+
+    /// Flush the update log at regular intervals.
+    member private _.OnTimer() : Task<unit> =
+        let lasstAccessTick = Volatile.Read( &m_LastAccessTick )
+        let current = Environment.TickCount64
+        if current - lasstAccessTick > m_LogFlushIdleTimeout then
+            m_LogManager.Flush()
+        else
+            Task.FromResult()

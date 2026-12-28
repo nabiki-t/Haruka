@@ -31,7 +31,7 @@
     <Compile Include="VhdxToRaw.fs" />
     <Compile Include="VhdxXmlSerializer.fs" />
     <Compile Include="VhdxLogManager.fs" />
-    <Compile Include="VHDXFileMedia.fs" />
+    <Compile Include="VhdxFileMedia.fs" />
   </ItemGroup>
 
   <ItemGroup>

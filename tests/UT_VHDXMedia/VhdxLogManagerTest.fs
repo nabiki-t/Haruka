@@ -446,16 +446,21 @@ type VhdxLogManager_Test () =
             let! str = VhdxReader.ReadVhdx fa
             Assert.Empty str.Log
             let logManager = VhdxLogManager( lun_me.zero, fa, str.ImmHeader, str.LoadedVarHeader )
+            let originalHeader = logManager.VarHeader
 
             do! logManager.Flush()
+            Assert.StrictEqual( originalHeader, logManager.VarHeader )
             let! str2 = VhdxReader.ReadVhdx fa
             Assert.Empty str2.Log
             Assert.True(( str.BAT = str2.BAT ))
+            Assert.StrictEqual( str.LoadedVarHeader, str2.LoadedVarHeader )
 
             do! logManager.Flush()
+            Assert.StrictEqual( originalHeader, logManager.VarHeader )
             let! str3 = VhdxReader.ReadVhdx fa
             Assert.Empty str3.Log
             Assert.True(( str.BAT = str3.BAT ))
+            Assert.StrictEqual( str.LoadedVarHeader, str3.LoadedVarHeader )
         } )
 
     [<Fact>]

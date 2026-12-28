@@ -292,31 +292,32 @@ type VhdxLogManager (
     /// <summary>
     ///  All the information recorded in the log will be reflected in the actual recording location, and the log will be deleted.
     /// </summary>
-    member _.Flush () : Task =
+    member _.Flush () : Task<unit> =
         task {
             HLogger.Trace( LogID.V_TRACE, fun g -> g.Gen1( m_LogInfo, "VhdxLogManager.Flush" ) )
 
-            // Commit the actual BAT / Sector Bitmap sectors.
-            for pendingEntry in m_PendingEntries do
-                // update file size if needed.
-                if m_FA.FileSize <> pendingEntry.RequiredFileSize then
-                    do! m_FA.SetFileSize pendingEntry.RequiredFileSize
+            if m_PendingEntries.Count > 0 then
+                // Commit the actual BAT / Sector Bitmap sectors.
+                for pendingEntry in m_PendingEntries do
+                    // update file size if needed.
+                    if m_FA.FileSize <> pendingEntry.RequiredFileSize then
+                        do! m_FA.SetFileSize pendingEntry.RequiredFileSize
 
-                for struct ( sectorNumber, data ) in pendingEntry.Updates do
-                    let fileOffset = uint64 sectorNumber * 4096UL
-                    do! m_FA.Write fileOffset data.ArraySegment
+                    for struct ( sectorNumber, data ) in pendingEntry.Updates do
+                        let fileOffset = uint64 sectorNumber * 4096UL
+                        do! m_FA.Write fileOffset data.ArraySegment
 
-            // Set log GUID to zero to represent that log is cleared.
-            let! wverhd = VhdxCommons.UpdateHeader m_FA m_ImmHeader { m_VarHeader with LogGuid = Guid.Empty }
-            m_VarHeader <- wverhd
+                // Set log GUID to zero to represent that log is cleared.
+                let! wverhd = VhdxCommons.UpdateHeader m_FA m_ImmHeader { m_VarHeader with LogGuid = Guid.Empty }
+                m_VarHeader <- wverhd
 
-            // Clear log cache data.
-            m_NextLogSequenceNumber <- m_NextLogSequenceNumber + 1UL
-            m_NextLogWriteOffset <- 0u
-            for itr in m_PendingEntries do
-                for struct( _, d ) in itr.Updates do
-                    d.Return()
-            m_PendingEntries.Clear()
+                // Clear log cache data.
+                m_NextLogSequenceNumber <- m_NextLogSequenceNumber + 1UL
+                m_NextLogWriteOffset <- 0u
+                for itr in m_PendingEntries do
+                    for struct( _, d ) in itr.Updates do
+                        d.Return()
+                m_PendingEntries.Clear()
         }
 
     //=========================================================================
