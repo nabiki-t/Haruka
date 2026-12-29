@@ -575,10 +575,17 @@ type VhdxFileMedia
                 return reraise()
         }
 
+    //=========================================================================
+    // Public method
+
+    /// <summary>
+    ///  Determine whether a file is open.
+    /// </summary>
+    member _.IsOpened() : bool =
+        ( Array.isEmpty m_FileAccessors || Array.isEmpty m_Structures ) |> not
 
     //=========================================================================
     // Private method
-
 
     /// <summary>
     ///  Check whether the area to be written to the data is within the media size limits.
@@ -643,7 +650,6 @@ type VhdxFileMedia
                 do! vhdxfs.Write fileOffset ( ArraySegment( data.Array, sourceOffset, int bytesToWrite ) )
                 ps.Next( bytesWritten + bytesToWrite )
         }
-
 
     /// <summary>
     ///  Close all of VHDX files.
