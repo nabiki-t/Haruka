@@ -64,8 +64,8 @@ type MemBufferMedia_Test () =
         let k1 = new HKiller() :> IKiller
 
         let mb = new MemBufferMedia( stat_stub, conf, k1, lun_me.fromPrim 1UL, 2048UL )
-        Assert.True(( mb.BufferLineSize = 2048UL ))
-        Assert.True(( ( mb :> IMedia ).BlockCount = 0UL ))
+        Assert.StrictEqual( 2048UL, mb.BufferLineSize )
+        Assert.StrictEqual( 0UL, ( mb :> IMedia ).BlockCount )
 
     [<Fact>]
     member _.Constructor_002() =
@@ -78,10 +78,10 @@ type MemBufferMedia_Test () =
         }
         let k1 = new HKiller() :> IKiller
         let mb = new MemBufferMedia( stat_stub, conf, k1, lun_me.fromPrim 1UL, 2048UL )
-        Assert.True(( ( mb :> IMedia ).BlockCount = 0UL ))
+        Assert.StrictEqual( 0UL, ( mb :> IMedia ).BlockCount )
         let pr = new PrivateCaller( mb )
         let m_Buffer = pr.GetField( "m_Buffer" ) :?> byte[][]
-        Assert.True(( m_Buffer.Length = 0 ))
+        Assert.Empty m_Buffer
 
     [<Fact>]
     member _.Constructor_003() =
@@ -94,10 +94,10 @@ type MemBufferMedia_Test () =
         }
         let k1 = new HKiller() :> IKiller
         let mb = new MemBufferMedia( stat_stub, conf, k1, lun_me.fromPrim 1UL, 2048UL )
-        Assert.True(( ( mb :> IMedia ).BlockCount = 1UL ))
+        Assert.StrictEqual( 1UL, ( mb :> IMedia ).BlockCount )
         let pr = new PrivateCaller( mb )
         let m_Buffer = pr.GetField( "m_Buffer" ) :?> byte[][]
-        Assert.True(( m_Buffer.Length = 1 ))
+        Assert.StrictEqual( 1, m_Buffer.Length )
 
     [<Fact>]
     member _.Constructor_004() =
@@ -110,10 +110,10 @@ type MemBufferMedia_Test () =
         }
         let k1 = new HKiller() :> IKiller
         let mb = new MemBufferMedia( stat_stub, conf, k1, lun_me.fromPrim 1UL, 2048UL )
-        Assert.True(( ( mb :> IMedia ).BlockCount = 4UL ))
+        Assert.StrictEqual( 4UL, ( mb :> IMedia ).BlockCount )
         let pr = new PrivateCaller( mb )
         let m_Buffer = pr.GetField( "m_Buffer" ) :?> byte[][]
-        Assert.True(( m_Buffer.Length = 1 ))
+        Assert.StrictEqual( 1, m_Buffer.Length )
 
     [<Fact>]
     member _.Constructor_005() =
@@ -126,10 +126,10 @@ type MemBufferMedia_Test () =
         }
         let k1 = new HKiller() :> IKiller
         let mb = new MemBufferMedia( stat_stub, conf, k1, lun_me.fromPrim 1UL, 2048UL )
-        Assert.True(( ( mb :> IMedia ).BlockCount = 5UL ))
+        Assert.StrictEqual( 5UL, ( mb :> IMedia ).BlockCount )
         let pr = new PrivateCaller( mb )
         let m_Buffer = pr.GetField( "m_Buffer" ) :?> byte[][]
-        Assert.True(( m_Buffer.Length = 2 ))
+        Assert.StrictEqual( 2, m_Buffer.Length )
 
     [<Fact>]
     member _.Constructor_006() =
@@ -142,10 +142,10 @@ type MemBufferMedia_Test () =
         }
         let k1 = new HKiller() :> IKiller
         let mb = new MemBufferMedia( stat_stub, conf, k1, lun_me.fromPrim 1UL, 2048UL )
-        Assert.True(( ( mb :> IMedia ).BlockCount = 4UL * ( uint64 Array.MaxLength ) ))
+        Assert.StrictEqual( 4UL * ( uint64 Array.MaxLength ), ( mb :> IMedia ).BlockCount )
         let pr = new PrivateCaller( mb )
         let m_Buffer = pr.GetField( "m_Buffer" ) :?> byte[][]
-        Assert.True(( m_Buffer.Length = Array.MaxLength ))
+        Assert.StrictEqual( Array.MaxLength, m_Buffer.Length )
 
     [<Fact>]
     member _.Constructor_007() =
@@ -158,10 +158,10 @@ type MemBufferMedia_Test () =
         }
         let k1 = new HKiller() :> IKiller
         let mb = new MemBufferMedia( stat_stub, conf, k1, lun_me.fromPrim 1UL, 2048UL )
-        Assert.True(( ( mb :> IMedia ).BlockCount = 4UL * ( uint64 Array.MaxLength ) ))
+        Assert.StrictEqual( 4UL * ( uint64 Array.MaxLength ), ( mb :> IMedia ).BlockCount )
         let pr = new PrivateCaller( mb )
         let m_Buffer = pr.GetField( "m_Buffer" ) :?> byte[][]
-        Assert.True(( m_Buffer.Length = Array.MaxLength ))
+        Assert.StrictEqual( Array.MaxLength, m_Buffer.Length )
 
     [<Fact>]
     member _.Terminate_001() =
@@ -176,16 +176,16 @@ type MemBufferMedia_Test () =
         let mb = new MemBufferMedia( stat_stub, conf, k1, lun_me.fromPrim 1UL, 2048UL )
         let pr = new PrivateCaller( mb )
         let m_Buffer = pr.GetField( "m_Buffer" ) :?> byte[][]
-        Assert.True(( m_Buffer.Length = 2 ))
+        Assert.StrictEqual( 2, m_Buffer.Length )
         ( mb :> IMedia ).Initialize()
 
-        Assert.True(( m_Buffer.[0] <> null ))
-        Assert.True(( m_Buffer.[1] <> null ))
+        Assert.NotNull m_Buffer.[0]
+        Assert.NotNull m_Buffer.[1]
 
         ( mb :> IMedia ).Terminate()
 
-        Assert.True(( m_Buffer.[0] = null ))
-        Assert.True(( m_Buffer.[1] = null ))
+        Assert.Null m_Buffer.[0]
+        Assert.Null m_Buffer.[1]
 
     [<Fact>]
     member _.Initialize_001() =
@@ -200,14 +200,14 @@ type MemBufferMedia_Test () =
         let mb = new MemBufferMedia( stat_stub, conf, k1, lun_me.fromPrim 1UL, 2048UL )
         let pr = new PrivateCaller( mb )
         let m_Buffer = pr.GetField( "m_Buffer" ) :?> byte[][]
-        Assert.True(( m_Buffer.Length = 2 ))
-        Assert.True(( m_Buffer.[0] = null ))
-        Assert.True(( m_Buffer.[1] = null ))
+        Assert.StrictEqual( 2, m_Buffer.Length )
+        Assert.Null m_Buffer.[0]
+        Assert.Null m_Buffer.[1]
 
         ( mb :> IMedia ).Initialize()
 
-        Assert.True(( m_Buffer.[0] <> null ))
-        Assert.True(( m_Buffer.[1] <> null ))
+        Assert.NotNull m_Buffer.[0]
+        Assert.NotNull m_Buffer.[1]
 
     [<Fact>]
     member _.Closing_001() =
@@ -222,16 +222,16 @@ type MemBufferMedia_Test () =
         let mb = new MemBufferMedia( stat_stub, conf, k1, lun_me.fromPrim 1UL, 2048UL )
         let pr = new PrivateCaller( mb )
         let m_Buffer = pr.GetField( "m_Buffer" ) :?> byte[][]
-        Assert.True(( m_Buffer.Length = 2 ))
+        Assert.StrictEqual( 2, m_Buffer.Length )
         ( mb :> IMedia ).Initialize()
 
-        Assert.True(( m_Buffer.[0] <> null ))
-        Assert.True(( m_Buffer.[1] <> null ))
+        Assert.NotNull m_Buffer.[0]
+        Assert.NotNull m_Buffer.[1]
 
         ( mb :> IMedia ).Closing()
 
-        Assert.True(( m_Buffer.[0] = null ))
-        Assert.True(( m_Buffer.[1] = null ))
+        Assert.Null m_Buffer.[0]
+        Assert.Null m_Buffer.[1]
 
     [<Fact>]
     member _.ReadCapacity_001() =
@@ -245,7 +245,7 @@ type MemBufferMedia_Test () =
         let k1 = new HKiller() :> IKiller
         let mb = new MemBufferMedia( stat_stub, conf, k1, lun_me.fromPrim 1UL, 2048UL )
         let r = ( mb :> IMedia ).ReadCapacity( itt_me.fromPrim 0u ) ( wCmdSrc k1 )
-        Assert.True(( r = 4UL ))
+        Assert.StrictEqual( blkcnt_me.ofUInt64 4UL, r )
 
     [<Fact>]
     member _.TestUnitReady_001() =
@@ -258,7 +258,7 @@ type MemBufferMedia_Test () =
         }
         let k1 = new HKiller()
         let mb = new MemBufferMedia( stat_stub, conf, k1, lun_me.fromPrim 1UL, 2048UL )
-        Assert.True(( ( ( mb :> IMedia ).TestUnitReady ( itt_me.fromPrim 0u ) ( wCmdSrc k1 ) ) = ValueNone ))
+        Assert.StrictEqual( ValueNone, ( mb :> IMedia ).TestUnitReady ( itt_me.fromPrim 0u ) ( wCmdSrc k1 ) )
 
     [<Fact>]
     member _.Read_001() =
@@ -277,7 +277,7 @@ type MemBufferMedia_Test () =
         let wr =
             ( mb :> IMedia ).Read ( itt_me.fromPrim 0u ) ( wCmdSrc k1 ) blkcnt_me.zero64 ( ArraySegment wbuf )
             |> Functions.RunTaskSynchronously
-        Assert.True(( wr = 512 ))
+        Assert.StrictEqual( 512, wr )
 
     [<Fact>]
     member _.Read_002() =
@@ -300,7 +300,7 @@ type MemBufferMedia_Test () =
             Assert.Fail __LINE__
         with
         | :? SCSIACAException as x ->
-            Assert.True(( x.Message.StartsWith "Out of media capacity" ))
+            Assert.StartsWith( "Out of media capacity", x.Message )
 
     [<Fact>]
     member _.Read_003() =
@@ -319,7 +319,7 @@ type MemBufferMedia_Test () =
         let wr =
             ( mb :> IMedia ).Read ( itt_me.fromPrim 0u ) ( wCmdSrc k1 ) ( blkcnt_me.ofUInt64 10UL ) ( ArraySegment wbuf )
             |> Functions.RunTaskSynchronously
-        Assert.True(( wr = 0 ))
+        Assert.StrictEqual( 0, wr )
 
     [<Fact>]
     member _.Read_004() =
@@ -342,7 +342,7 @@ type MemBufferMedia_Test () =
             Assert.Fail __LINE__
         with
         | :? SCSIACAException as x ->
-            Assert.True(( x.Message.StartsWith "Out of media capacity" ))
+            Assert.StartsWith( "Out of media capacity", x.Message )
 
     [<Fact>]
     member _.Read_005() =
@@ -365,7 +365,7 @@ type MemBufferMedia_Test () =
             Assert.Fail __LINE__
         with
         | :? SCSIACAException as x ->
-            Assert.True(( x.Message.StartsWith "Out of media capacity" ))
+            Assert.StartsWith( "Out of media capacity", x.Message )
 
     [<Fact>]
     member _.Read_006() =
@@ -384,7 +384,7 @@ type MemBufferMedia_Test () =
         let wr =
             ( mb :> IMedia ).Read ( itt_me.fromPrim 0u ) ( wCmdSrc k1 ) blkcnt_me.zero64 ( ArraySegment wbuf )
             |> Functions.RunTaskSynchronously
-        Assert.True(( wr = 5120 ))
+        Assert.StrictEqual( 5120, wr )
 
     [<Fact>]
     member _.Read_007() =
@@ -407,7 +407,7 @@ type MemBufferMedia_Test () =
             Assert.Fail __LINE__
         with
         | :? SCSIACAException as x ->
-            Assert.True(( x.Message.StartsWith "Out of media capacity" ))
+            Assert.StartsWith( "Out of media capacity", x.Message )
 
     [<Fact>]
     member _.Read_008() =
@@ -431,7 +431,7 @@ type MemBufferMedia_Test () =
         let rr =
             ( mb :> IMedia ).Read ( itt_me.fromPrim 0u ) ( wCmdSrc k1 ) blkcnt_me.zero64 ( ArraySegment rbuf )
             |> Functions.RunTaskSynchronously
-        Assert.True(( rr = rbuf.Length ))
+        Assert.StrictEqual( rr, rbuf.Length )
         Assert.True(( GlbFunc.Compare wbuf 0 rbuf 0 rbuf.Length ))
 
     [<Fact>]
@@ -456,7 +456,7 @@ type MemBufferMedia_Test () =
         let rr =
             ( mb :> IMedia ).Read ( itt_me.fromPrim 0u ) ( wCmdSrc k1 ) blkcnt_me.zero64 ( ArraySegment rbuf )
             |> Functions.RunTaskSynchronously
-        Assert.True(( rr = rbuf.Length ))
+        Assert.StrictEqual( rr, rbuf.Length )
         Assert.True(( GlbFunc.Compare wbuf 0 rbuf 0 rbuf.Length ))
 
     [<Fact>]
@@ -481,7 +481,7 @@ type MemBufferMedia_Test () =
         let rr =
             ( mb :> IMedia ).Read ( itt_me.fromPrim 0u ) ( wCmdSrc k1 ) blkcnt_me.zero64 ( ArraySegment rbuf )
             |> Functions.RunTaskSynchronously
-        Assert.True(( rr = rbuf.Length ))
+        Assert.StrictEqual( rr, rbuf.Length )
         Assert.True(( GlbFunc.Compare wbuf 0 rbuf 0 rbuf.Length ))
 
     [<Fact>]
@@ -506,7 +506,7 @@ type MemBufferMedia_Test () =
         let rr =
             ( mb :> IMedia ).Read ( itt_me.fromPrim 0u ) ( wCmdSrc k1 ) blkcnt_me.zero64 ( ArraySegment rbuf )
             |> Functions.RunTaskSynchronously
-        Assert.True(( rr = rbuf.Length ))
+        Assert.StrictEqual( rr, rbuf.Length )
         Assert.True(( GlbFunc.Compare wbuf 0 rbuf 0 rbuf.Length ))
 
     [<Fact>]
@@ -531,7 +531,7 @@ type MemBufferMedia_Test () =
         let rr =
             ( mb :> IMedia ).Read ( itt_me.fromPrim 0u ) ( wCmdSrc k1 ) blkcnt_me.zero64 ( ArraySegment rbuf )
             |> Functions.RunTaskSynchronously
-        Assert.True(( rr = rbuf.Length ))
+        Assert.StrictEqual( rr, rbuf.Length )
         Assert.True(( GlbFunc.Compare wbuf 0 rbuf 0 rbuf.Length ))
 
     [<Fact>]
@@ -556,7 +556,7 @@ type MemBufferMedia_Test () =
         let rr =
             ( mb :> IMedia ).Read ( itt_me.fromPrim 0u ) ( wCmdSrc k1 ) blkcnt_me.zero64 ( ArraySegment rbuf )
             |> Functions.RunTaskSynchronously
-        Assert.True(( rr = rbuf.Length ))
+        Assert.StrictEqual( rr, rbuf.Length )
         Assert.True(( GlbFunc.Compare wbuf 0 rbuf 0 rbuf.Length ))
 
     [<Fact>]
@@ -581,7 +581,7 @@ type MemBufferMedia_Test () =
         let rr =
             ( mb :> IMedia ).Read ( itt_me.fromPrim 0u ) ( wCmdSrc k1 ) blkcnt_me.one64 ( ArraySegment rbuf )
             |> Functions.RunTaskSynchronously
-        Assert.True(( rr = rbuf.Length ))
+        Assert.StrictEqual( rr, rbuf.Length )
         Assert.True(( GlbFunc.Compare wbuf 512 rbuf 0 rbuf.Length ))
 
     [<Fact>]
@@ -606,7 +606,7 @@ type MemBufferMedia_Test () =
         let rr =
             ( mb :> IMedia ).Read ( itt_me.fromPrim 0u ) ( wCmdSrc k1 ) ( blkcnt_me.ofUInt64 4UL ) ( ArraySegment rbuf )
             |> Functions.RunTaskSynchronously
-        Assert.True(( rr = rbuf.Length ))
+        Assert.StrictEqual( rr, rbuf.Length )
         Assert.True(( GlbFunc.Compare wbuf ( 4 * 512 ) rbuf 0 rbuf.Length ))
 
     [<Fact>]
@@ -631,7 +631,7 @@ type MemBufferMedia_Test () =
         let rr =
             ( mb :> IMedia ).Read ( itt_me.fromPrim 0u ) ( wCmdSrc k1 ) blkcnt_me.one64 ( ArraySegment( rbuf, 10, rbuf.Length - 10 ) )
             |> Functions.RunTaskSynchronously
-        Assert.True(( rr = rbuf.Length - 10 ))
+        Assert.StrictEqual( rr, rbuf.Length - 10 )
         Assert.True(( GlbFunc.Compare wbuf 512 rbuf 10 ( rbuf.Length - 10 ) ))
 
     [<Fact>]
@@ -651,7 +651,7 @@ type MemBufferMedia_Test () =
         let wr =
             ( mb :> IMedia ).Write ( itt_me.fromPrim 0u ) ( wCmdSrc k1 ) blkcnt_me.zero64 0UL ( ArraySegment wbuf )
             |> Functions.RunTaskSynchronously
-        Assert.True(( wr = 512 ))
+        Assert.StrictEqual( 512, wr )
 
     [<Fact>]
     member _.Write_002() =
@@ -674,7 +674,7 @@ type MemBufferMedia_Test () =
             Assert.Fail __LINE__
         with
         | :? SCSIACAException as x ->
-            Assert.True(( x.Message.StartsWith "Out of media capacity" ))
+            Assert.StartsWith( "Out of media capacity", x.Message )
 
     [<Fact>]
     member _.Write_003() =
@@ -697,7 +697,7 @@ type MemBufferMedia_Test () =
             Assert.Fail __LINE__
         with
         | :? SCSIACAException as x ->
-            Assert.True(( x.Message.StartsWith "Out of media capacity" ))
+            Assert.StartsWith( "Out of media capacity", x.Message )
 
     [<Fact>]
     member _.Write_004() =
@@ -716,7 +716,7 @@ type MemBufferMedia_Test () =
         let wr =
             ( mb :> IMedia ).Write ( itt_me.fromPrim 0u ) ( wCmdSrc k1 ) ( blkcnt_me.ofUInt64 10UL ) 0UL ( ArraySegment wbuf )
             |> Functions.RunTaskSynchronously
-        Assert.True(( wr = 0 ))
+        Assert.StrictEqual( 0, wr )
 
     [<Fact>]
     member _.Write_005() =
@@ -739,7 +739,7 @@ type MemBufferMedia_Test () =
             Assert.Fail __LINE__
         with
         | :? SCSIACAException as x ->
-            Assert.True(( x.Message.StartsWith "Out of media capacity" ))
+            Assert.StartsWith( "Out of media capacity", x.Message )
 
     [<Fact>]
     member _.Write_006() =
@@ -762,7 +762,7 @@ type MemBufferMedia_Test () =
             Assert.Fail __LINE__
         with
         | :? SCSIACAException as x ->
-            Assert.True(( x.Message.StartsWith "Out of media capacity" ))
+            Assert.StartsWith( "Out of media capacity", x.Message )
 
     [<Fact>]
     member _.Write_007() =
@@ -781,7 +781,7 @@ type MemBufferMedia_Test () =
         let wr =
             ( mb :> IMedia ).Write ( itt_me.fromPrim 0u ) ( wCmdSrc k1 ) blkcnt_me.zero64 0UL ( ArraySegment wbuf )
             |> Functions.RunTaskSynchronously
-        Assert.True(( wr = 5120 ))
+        Assert.StrictEqual( 5120, wr )
 
     [<Fact>]
     member _.Write_008() =
@@ -804,7 +804,7 @@ type MemBufferMedia_Test () =
             Assert.Fail __LINE__
         with
         | :? SCSIACAException as x ->
-            Assert.True(( x.Message.StartsWith "Out of media capacity" ))
+            Assert.StartsWith( "Out of media capacity", x.Message )
 
     [<Fact>]
     member _.Write_009() =
@@ -826,7 +826,7 @@ type MemBufferMedia_Test () =
 
         let pr = new PrivateCaller( mb )
         let m_Buffer = pr.GetField( "m_Buffer" ) :?> byte[][]
-        Assert.True(( m_Buffer.Length = 2 ))
+        Assert.StrictEqual( 2, m_Buffer.Length )
 
         Assert.True(( GlbFunc.Compare wbuf 0 m_Buffer.[0] 0 wbuf.Length ))
 
@@ -850,7 +850,7 @@ type MemBufferMedia_Test () =
 
         let pr = new PrivateCaller( mb )
         let m_Buffer = pr.GetField( "m_Buffer" ) :?> byte[][]
-        Assert.True(( m_Buffer.Length = 2 ))
+        Assert.StrictEqual( 2, m_Buffer.Length )
 
         Assert.True(( GlbFunc.Compare wbuf 0 m_Buffer.[0] 0 wbuf.Length ))
 
@@ -874,10 +874,10 @@ type MemBufferMedia_Test () =
 
         let pr = new PrivateCaller( mb )
         let m_Buffer = pr.GetField( "m_Buffer" ) :?> byte[][]
-        Assert.True(( m_Buffer.Length = 2 ))
+        Assert.StrictEqual( 2, m_Buffer.Length )
 
         Assert.True(( GlbFunc.Compare wbuf 0 m_Buffer.[0] 0 ( 4 * 512 ) ))
-        Assert.True(( m_Buffer.[1][0] = wbuf.[ 4 * 512 ] ))
+        Assert.StrictEqual( wbuf.[ 4 * 512 ], m_Buffer.[1][0] )
 
     [<Fact>]
     member _.Write_012() =
@@ -899,7 +899,7 @@ type MemBufferMedia_Test () =
 
         let pr = new PrivateCaller( mb )
         let m_Buffer = pr.GetField( "m_Buffer" ) :?> byte[][]
-        Assert.True(( m_Buffer.Length = 3 ))
+        Assert.StrictEqual( 3, m_Buffer.Length )
 
         Assert.True(( GlbFunc.Compare wbuf 0 m_Buffer.[0] 0 ( 4 * 512 ) ))
         Assert.True(( GlbFunc.Compare wbuf ( 4 * 512 ) m_Buffer.[1] 0 ( 4 * 512 - 1 ) ))
@@ -924,7 +924,7 @@ type MemBufferMedia_Test () =
 
         let pr = new PrivateCaller( mb )
         let m_Buffer = pr.GetField( "m_Buffer" ) :?> byte[][]
-        Assert.True(( m_Buffer.Length = 3 ))
+        Assert.StrictEqual( 3, m_Buffer.Length )
 
         Assert.True(( GlbFunc.Compare wbuf 0 m_Buffer.[0] 0 ( 4 * 512 ) ))
         Assert.True(( GlbFunc.Compare wbuf ( 4 * 512 ) m_Buffer.[1] 0 ( 4 * 512 ) ))
@@ -949,7 +949,7 @@ type MemBufferMedia_Test () =
 
         let pr = new PrivateCaller( mb )
         let m_Buffer = pr.GetField( "m_Buffer" ) :?> byte[][]
-        Assert.True(( m_Buffer.Length = 3 ))
+        Assert.StrictEqual( 3, m_Buffer.Length )
 
         Assert.True(( GlbFunc.Compare wbuf 0 m_Buffer.[0] 0 ( 4 * 512 ) ))
         Assert.True(( GlbFunc.Compare wbuf ( 4 * 512 ) m_Buffer.[1] 0 ( 4 * 512 ) ))
@@ -975,7 +975,7 @@ type MemBufferMedia_Test () =
 
         let pr = new PrivateCaller( mb )
         let m_Buffer = pr.GetField( "m_Buffer" ) :?> byte[][]
-        Assert.True(( m_Buffer.Length = 3 ))
+        Assert.StrictEqual( 3, m_Buffer.Length )
 
         Assert.True(( GlbFunc.Compare wbuf 0 m_Buffer.[0] 512 ( 4 * 512 - 512 ) ))
         Assert.True(( GlbFunc.Compare wbuf ( 4 * 512 - 512 ) m_Buffer.[1] 0 ( 4 * 512 ) ))
@@ -1001,7 +1001,7 @@ type MemBufferMedia_Test () =
 
         let pr = new PrivateCaller( mb )
         let m_Buffer = pr.GetField( "m_Buffer" ) :?> byte[][]
-        Assert.True(( m_Buffer.Length = 3 ))
+        Assert.StrictEqual( 3, m_Buffer.Length )
 
         Assert.True(( GlbFunc.Compare wbuf 0 m_Buffer.[0] 7 ( 4 * 512 - 7 ) ))
         Assert.True(( GlbFunc.Compare wbuf ( 4 * 512 - 7 ) m_Buffer.[1] 0 ( 4 * 512 ) ))
@@ -1027,7 +1027,7 @@ type MemBufferMedia_Test () =
 
         let pr = new PrivateCaller( mb )
         let m_Buffer = pr.GetField( "m_Buffer" ) :?> byte[][]
-        Assert.True(( m_Buffer.Length = 3 ))
+        Assert.StrictEqual( 3, m_Buffer.Length )
 
         Assert.True(( GlbFunc.Compare wbuf 0 m_Buffer.[1] 0 ( 4 * 512 ) ))
         Assert.True(( GlbFunc.Compare wbuf ( 4 * 512 ) m_Buffer.[2] 0 ( 4 * 512 ) ))
@@ -1052,7 +1052,7 @@ type MemBufferMedia_Test () =
 
         let pr = new PrivateCaller( mb )
         let m_Buffer = pr.GetField( "m_Buffer" ) :?> byte[][]
-        Assert.True(( m_Buffer.Length = 3 ))
+        Assert.StrictEqual( 3, m_Buffer.Length )
 
         Assert.True(( GlbFunc.Compare wbuf 10 m_Buffer.[0] 513 ( 4 * 512 - 513 ) ))
         Assert.True(( GlbFunc.Compare wbuf ( 10 + 4 * 512 - 513 ) m_Buffer.[1] 0 ( 4 * 512 ) ))
@@ -1078,7 +1078,7 @@ type MemBufferMedia_Test () =
 
         let pr = new PrivateCaller( mb )
         let m_Buffer = pr.GetField( "m_Buffer" ) :?> byte[][]
-        Assert.True(( m_Buffer.Length = 3 ))
+        Assert.StrictEqual( 3, m_Buffer.Length )
 
         Assert.True(( GlbFunc.Compare wbuf1 0 m_Buffer.[0] 0 ( 4 * 512 ) ))
         Assert.True(( GlbFunc.Compare wbuf1 ( 4 * 512 ) m_Buffer.[1] 0 ( 4 * 512 ) ))
@@ -1107,9 +1107,9 @@ type MemBufferMedia_Test () =
 
         let pr = new PrivateCaller( mb )
         let m_Buffer = pr.GetField( "m_Buffer" ) :?> byte[][]
-        Assert.True(( m_Buffer.Length = 2 ))
-        Assert.True(( m_Buffer.[0] <> null ))
-        Assert.True(( m_Buffer.[1] <> null ))
+        Assert.StrictEqual( 2, m_Buffer.Length )
+        Assert.NotNull m_Buffer.[0]
+        Assert.NotNull m_Buffer.[1]
 
         let wb0 = m_Buffer.[0]
         let wb1 = m_Buffer.[1]
@@ -1118,8 +1118,8 @@ type MemBufferMedia_Test () =
         |> Functions.RunTaskSynchronously
         |> ignore
 
-        Assert.True(( m_Buffer.[0] <> null ))
-        Assert.True(( m_Buffer.[1] <> null ))
+        Assert.NotNull m_Buffer.[0]
+        Assert.NotNull m_Buffer.[1]
         Assert.False(( Functions.IsSame wb0 m_Buffer.[0] ))
         Assert.False(( Functions.IsSame wb1 m_Buffer.[1] ))
         
@@ -1141,7 +1141,7 @@ type MemBufferMedia_Test () =
             |> Functions.RunTaskSynchronously
         match r with
         | MediaCtrlRes.U_Unexpected( x ) ->
-            Assert.True(( x.StartsWith "MemBuffer media does not support media controls" ))
+            Assert.StartsWith( "MemBuffer media does not support media controls", x )
         | _ ->
             Assert.Fail __LINE__
         
@@ -1157,5 +1157,5 @@ type MemBufferMedia_Test () =
         }
         let k1 = new HKiller() :> IKiller
         let mb = new MemBufferMedia( stat_stub, conf, k1, lun_me.fromPrim 1UL, 2048UL ) :> IMedia
-        Assert.True(( mb.GetSubMedia() = [] ))
+        Assert.Empty( mb.GetSubMedia() )
 

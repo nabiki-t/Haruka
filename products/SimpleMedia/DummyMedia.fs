@@ -83,10 +83,10 @@ type DummyMedia
 
         // ------------------------------------------------------------------------
         // Implementation of ReadCapacity method
-        override _.ReadCapacity( initiatorTaskTag : ITT_T ) ( source : CommandSourceInfo ) : uint64 =
+        override _.ReadCapacity( initiatorTaskTag : ITT_T ) ( source : CommandSourceInfo ) : BLKCNT64_T =
             if HLogger.IsVerbose then
                 HLogger.Trace( LogID.V_INTERFACE_CALLED, fun g -> g.Gen1( m_ObjID, ValueSome( source ), ValueSome( initiatorTaskTag ), ValueSome( m_LUN ), "DummyMedia.ReadCapacity." ) )
-            0UL
+            blkcnt_me.zero64
 
         // ------------------------------------------------------------------------
         // Implementation of Read method

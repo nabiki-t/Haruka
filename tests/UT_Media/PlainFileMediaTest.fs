@@ -146,7 +146,7 @@ type PlainFileMedia_Test () =
         let f = new PlainFileMedia( stat_stub, conf, k1, lun_me.fromPrim 1UL, 1u ) :> IMedia
 
         let src = getCmdSource k1
-        Assert.True( ( f.TestUnitReady ( itt_me.fromPrim 0u ) src ) = ValueNone )
+        Assert.StrictEqual( ValueNone, f.TestUnitReady ( itt_me.fromPrim 0u ) src )
 
         k1.NoticeTerminate()
         GlbFunc.DeleteFile( testfname )
@@ -165,7 +165,7 @@ type PlainFileMedia_Test () =
 
         let f = new PlainFileMedia( stat_stub, conf, k1, lun_me.fromPrim 1UL, 1u ) :> IMedia
         let blockCnt = f.ReadCapacity ( itt_me.fromPrim 0u ) src  
-        Assert.True( ( blockCnt = 8UL ) )
+        Assert.StrictEqual( blkcnt_me.ofUInt64 8UL, blockCnt )
 
         k1.NoticeTerminate()
         GlbFunc.DeleteFile( testfname )
@@ -196,7 +196,7 @@ type PlainFileMedia_Test () =
                 Assert.Fail __LINE__
             with
             | :? SCSIACAException as x ->
-                Assert.True( x.Message.Contains( "Out of media capacity" ) )
+                Assert.Contains( "Out of media capacity", x.Message )
             | _ ->
                 Assert.Fail __LINE__
 
@@ -228,8 +228,8 @@ type PlainFileMedia_Test () =
             let f = new PlainFileMedia( stat_stub, conf, k1, lun_me.fromPrim 1UL, 1u ) :> IMedia
             let buf = Array.zeroCreate<byte>( cnt * wBlockSize )
             let! r = f.Read ( itt_me.fromPrim 0u ) src ( blkcnt_me.ofUInt64 lba ) ( ArraySegment buf )
-            Assert.True( ( buf = wrotedata.[ int32 lba * wBlockSize .. ( int32 lba + cnt ) * wBlockSize - 1 ] ))
-            Assert.True(( r = buf.Length ))
+            Assert.True( wrotedata.[ int32 lba * wBlockSize .. ( int32 lba + cnt ) * wBlockSize - 1 ] = buf )
+            Assert.StrictEqual( buf.Length, r )
 
             k1.NoticeTerminate()
             GlbFunc.DeleteFile( testfname )
@@ -259,8 +259,8 @@ type PlainFileMedia_Test () =
             let f = new PlainFileMedia( stat_stub, conf, k1, lun_me.fromPrim 1UL, 1u ) :> IMedia
             let buf = Array.zeroCreate<byte>( wBlockSize )
             let! r = f.Read ( itt_me.fromPrim 0u ) src blkcnt_me.zero64 ( ArraySegment buf )
-            Assert.True( ( buf = wrotedata.[ .. wBlockSize - 1 ] ))
-            Assert.True(( r = buf.Length ))
+            Assert.True( wrotedata.[ .. wBlockSize - 1 ] = buf )
+            Assert.StrictEqual( buf.Length, r )
 
             k1.NoticeTerminate()
             File.SetAttributes( testfname, FileAttributes.None )
@@ -327,7 +327,7 @@ type PlainFileMedia_Test () =
                 Assert.Fail __LINE__
             with
             | :? SCSIACAException as x ->
-                Assert.True( x.Message.Contains( "Out of media capacity" ) )
+                Assert.Contains( "Out of media capacity", x.Message )
             | _ ->
                 Assert.Fail __LINE__
 
@@ -357,11 +357,11 @@ type PlainFileMedia_Test () =
             let buf = Array.zeroCreate<byte>( cnt * wBlockSize )
             wrand.NextBytes( buf )
             let! r = f.Write ( itt_me.fromPrim 0u ) src ( blkcnt_me.ofUInt64 lba ) offset ( ArraySegment buf )
-            Assert.True(( r = buf.Length ))
+            Assert.StrictEqual( buf.Length, r )
             f.Closing()
 
             let compbuf = File.ReadAllBytes testfname
-            Assert.True( ( compbuf.[ int32 lba * wBlockSize + int32 offset .. ( int32 lba + cnt ) * wBlockSize + int32 offset - 1 ] = buf ))
+            Assert.True( compbuf.[ int32 lba * wBlockSize + int32 offset .. ( int32 lba + cnt ) * wBlockSize + int32 offset - 1 ] = buf )
 
             k1.NoticeTerminate()
             GlbFunc.DeleteFile( testfname )
@@ -473,7 +473,7 @@ type PlainFileMedia_Test () =
             |> Functions.RunTaskSynchronously
         match r with
         | MediaCtrlRes.U_Unexpected( x ) ->
-            Assert.True(( x.StartsWith "Plain file media does not support media controls" ))
+            Assert.StartsWith( "Plain file media does not support media controls", x )
         | _ ->
             Assert.Fail __LINE__
 
@@ -491,7 +491,7 @@ type PlainFileMedia_Test () =
         CreateZeroFile testfname ( 512 * 16 )
 
         let f = new PlainFileMedia( stat_stub, conf, k1, lun_me.fromPrim 1UL, 1u ) :> IMedia
-        Assert.True(( f.GetSubMedia() = [] ))
+        Assert.Empty( f.GetSubMedia() )
 
         k1.NoticeTerminate()
         GlbFunc.DeleteFile( testfname )

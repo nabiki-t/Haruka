@@ -78,14 +78,14 @@ type DummyMedia_Test () =
             Assert.Fail __LINE__
         with
         | :? SCSIACAException as x ->
-            Assert.True(( x.SenseKey = SenseKeyCd.ILLEGAL_REQUEST ))
-            Assert.True(( x.ASC = ASCCd.INVALID_COMMAND_OPERATION_CODE ))
+            Assert.StrictEqual( SenseKeyCd.ILLEGAL_REQUEST, x.SenseKey )
+            Assert.StrictEqual( ASCCd.INVALID_COMMAND_OPERATION_CODE, x.ASC )
 
     [<Fact>]
     member _.ReadCapacity_001() =
         let k1 = new HKiller() :> IKiller
         let m = new DummyMedia( k1, lun_me.fromPrim 1UL ) :> IMedia
-        Assert.True(( m.ReadCapacity ( itt_me.fromPrim 0u ) defaultCommandSource = 0UL ))
+        Assert.StrictEqual( blkcnt_me.zero64, m.ReadCapacity ( itt_me.fromPrim 0u ) defaultCommandSource )
 
     [<Fact>]
     member _.Read_001() =
@@ -98,8 +98,8 @@ type DummyMedia_Test () =
             Assert.Fail __LINE__
         with
         | :? SCSIACAException as x ->
-            Assert.True(( x.SenseKey = SenseKeyCd.ILLEGAL_REQUEST ))
-            Assert.True(( x.ASC = ASCCd.INVALID_COMMAND_OPERATION_CODE ))
+            Assert.StrictEqual( SenseKeyCd.ILLEGAL_REQUEST, x.SenseKey )
+            Assert.StrictEqual( ASCCd.INVALID_COMMAND_OPERATION_CODE, x.ASC )
 
     [<Fact>]
     member _.Write_001() =
@@ -112,8 +112,8 @@ type DummyMedia_Test () =
             Assert.Fail __LINE__
         with
         | :? SCSIACAException as x ->
-            Assert.True(( x.SenseKey = SenseKeyCd.ILLEGAL_REQUEST ))
-            Assert.True(( x.ASC = ASCCd.INVALID_COMMAND_OPERATION_CODE ))
+            Assert.StrictEqual( SenseKeyCd.ILLEGAL_REQUEST, x.SenseKey )
+            Assert.StrictEqual( ASCCd.INVALID_COMMAND_OPERATION_CODE, x.ASC )
 
     [<Fact>]
     member _.Format_001() =
@@ -125,8 +125,8 @@ type DummyMedia_Test () =
             Assert.Fail __LINE__
         with
         | :? SCSIACAException as x ->
-            Assert.True(( x.SenseKey = SenseKeyCd.ILLEGAL_REQUEST ))
-            Assert.True(( x.ASC = ASCCd.INVALID_COMMAND_OPERATION_CODE ))
+            Assert.StrictEqual( SenseKeyCd.ILLEGAL_REQUEST, x.SenseKey )
+            Assert.StrictEqual( ASCCd.INVALID_COMMAND_OPERATION_CODE, x.ASC )
 
     [<Fact>]
     member _.NotifyLUReset_001() =
@@ -144,7 +144,7 @@ type DummyMedia_Test () =
             |> Functions.RunTaskSynchronously
         match r with
         | MediaCtrlRes.U_Unexpected( x ) ->
-            Assert.True(( x.StartsWith "Dummy media does not support media controls" ))
+            Assert.StartsWith( "Dummy media does not support media controls", x )
         | _ ->
             Assert.Fail __LINE__
         
@@ -152,18 +152,18 @@ type DummyMedia_Test () =
     member _.GetSubMedia_001() =
         let k1 = new HKiller() :> IKiller
         let m = new DummyMedia( k1, lun_me.fromPrim 1UL ) :> IMedia
-        Assert.True(( m.GetSubMedia() = [] ))
+        Assert.Empty ( m.GetSubMedia() )
 
     [<Fact>]
     member _.BlockCount_001() =
         let k1 = new HKiller() :> IKiller
         let m = new DummyMedia( k1, lun_me.fromPrim 1UL ) :> IMedia
-        Assert.True( m.BlockCount = 0UL )
+        Assert.StrictEqual( 0UL, m.BlockCount )
 
     [<Fact>]
     member _.WriteProtect_001() =
         let k1 = new HKiller() :> IKiller
         let m = new DummyMedia( k1, lun_me.fromPrim 1UL ) :> IMedia
-        Assert.True( m.WriteProtect )
+        Assert.True m.WriteProtect
 
 

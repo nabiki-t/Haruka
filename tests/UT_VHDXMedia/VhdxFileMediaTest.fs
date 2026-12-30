@@ -341,7 +341,7 @@ type VhdxFileMedia_Test () =
             try
                 Assert.True( media.IsOpened() )
                 let r = ( media :> IMedia ).ReadCapacity ( itt_me.fromPrim 0u ) defaultCommandSource
-                Assert.StrictEqual( 0x4000000UL / 512UL, r )
+                Assert.StrictEqual( blkcnt_me.ofUInt64( 0x4000000UL / 512UL ), r )
             finally
                 ( media :> IMedia ).Closing()
         } )

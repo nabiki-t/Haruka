@@ -537,7 +537,7 @@ type public CMedia_Stub() =
     let mutable f_Initialize : ( unit -> unit ) option = None
     let mutable f_Closing : ( unit -> unit ) option = None
     let mutable f_TestUnitReady : ( ITT_T -> CommandSourceInfo -> ASCCd voption ) option = None
-    let mutable f_ReadCapacity : ( ITT_T -> CommandSourceInfo -> uint64 ) option = None
+    let mutable f_ReadCapacity : ( ITT_T -> CommandSourceInfo -> BLKCNT64_T ) option = None
     let mutable f_Read : ( ITT_T -> CommandSourceInfo -> BLKCNT64_T -> ArraySegment<byte> -> Task<int32> ) option = None
     let mutable f_Write : ( ITT_T -> CommandSourceInfo -> BLKCNT64_T -> uint64 -> ArraySegment<byte> -> Task<int32> ) option = None
     let mutable f_Format : ( ITT_T -> CommandSourceInfo -> Task<unit> ) option = None
@@ -587,7 +587,7 @@ type public CMedia_Stub() =
         override _.ReadCapacity
                 ( initiatorTaskTag : ITT_T )
                 ( source : CommandSourceInfo ) :
-                uint64 =
+                BLKCNT64_T =
             f_ReadCapacity.Value initiatorTaskTag source
         override _.Read
                 ( initiatorTaskTag : ITT_T )

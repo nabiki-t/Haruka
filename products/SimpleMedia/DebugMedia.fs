@@ -162,7 +162,7 @@ type DebugMedia
 
         // ------------------------------------------------------------------------
         // Implementation of ReadCapacity method
-        override this.ReadCapacity( initiatorTaskTag : ITT_T ) ( source : CommandSourceInfo ) : uint64 =
+        override this.ReadCapacity( initiatorTaskTag : ITT_T ) ( source : CommandSourceInfo ) : BLKCNT64_T =
             if HLogger.IsVerbose then
                 HLogger.Trace( LogID.V_INTERFACE_CALLED, fun g ->
                     let loginfo = struct( m_ObjID, ValueNone, ValueNone, ValueSome( m_LUN ) )

@@ -63,8 +63,8 @@ type DebugMedia_Test () =
         let r1 = SendMediaCtrl media ( MediaCtrlReq.U_AddTrap( t ) )
         match r1 with
         | MediaCtrlRes.U_AddTrapResult( y ) ->
-            Assert.True(( y.Result ))
-            Assert.True(( y.ErrorMessage = "" ))
+            Assert.True y.Result
+            Assert.StrictEqual( "", y.ErrorMessage )
         | _ ->
             Assert.Fail __LINE__
 
@@ -120,16 +120,16 @@ type DebugMedia_Test () =
         stat_stub.p_CreateMedia <- ( fun c lun m k ->
             match c with
             | TargetGroupConf.U_DummyMedia( x ) ->
-                Assert.True(( x.IdentNumber = mediaidx_me.fromPrim 2u ))
+                Assert.StrictEqual( mediaidx_me.fromPrim 2u, x.IdentNumber )
             | _ ->
                 Assert.Fail __LINE__
-            Assert.True(( lun = lun_me.fromPrim 1UL ))
-            Assert.True(( m = 99u ))
+            Assert.StrictEqual( lun_me.fromPrim 1UL, lun )
+            Assert.StrictEqual( 99u, m )
             stub_media
         )
         let dm = new DebugMedia( stat_stub, defaultConf, k1, lun_me.fromPrim 1UL, 99u ) :> IMedia
         let subMedia = dm.GetSubMedia()
-        Assert.True(( subMedia.Length = 1 ))
+        Assert.StrictEqual( 1, subMedia.Length )
         Assert.True(( Functions.IsSame subMedia.Head stub_media ))
 
     [<Fact>]
@@ -155,13 +155,13 @@ type DebugMedia_Test () =
 
         AddCounterAction 1 ( MediaCtrlReq.U_TestUnitReady() ) dm
         let r1 = GetAllTraps dm
-        Assert.True(( r1.Length = 1 ))
+        Assert.StrictEqual( 1, r1.Length )
 
         dm.Initialize()
-        Assert.True(( cnt = 1 ))
+        Assert.StrictEqual( 1, cnt )
 
         let r2 = GetAllTraps dm
-        Assert.True(( r2.Length = 0 ))
+        Assert.Empty r2
 
     [<Fact>]
     member _.Closing_001() =
@@ -177,13 +177,13 @@ type DebugMedia_Test () =
 
         AddCounterAction 1 ( MediaCtrlReq.U_TestUnitReady() ) dm
         let r1 = GetAllTraps dm
-        Assert.True(( r1.Length = 1 ))
+        Assert.StrictEqual( 1, r1.Length )
 
         dm.Closing()
-        Assert.True(( cnt = 1 ))
+        Assert.StrictEqual( 1, cnt )
 
         let r2 = GetAllTraps dm
-        Assert.True(( r2.Length = 0 ))
+        Assert.Empty r2
 
     [<Fact>]
     member _.TestUnitReady_001() =
@@ -194,25 +194,25 @@ type DebugMedia_Test () =
         let dm = new DebugMedia( stat_stub, defaultConf, k1, lun_me.fromPrim 1UL, 1u ) :> IMedia
         let mutable cnt = 0
         stub_media.p_TestUnitReady <- ( fun itt src ->
-            Assert.True(( itt = itt_me.fromPrim 99u ))
-            Assert.True(( Functions.IsSame src defaultCommandSource ))
+            Assert.StrictEqual( itt_me.fromPrim 99u, itt )
+            Assert.True( Functions.IsSame src defaultCommandSource )
             cnt <- cnt + 1
             ValueNone
         )
 
         AddCounterAction 1 ( MediaCtrlReq.U_TestUnitReady() ) dm
         let r1 = GetAllTraps dm
-        Assert.True(( r1.Length = 1 ))
+        Assert.StrictEqual( 1, r1.Length )
 
         let r2 = dm.TestUnitReady ( itt_me.fromPrim 99u ) defaultCommandSource
-        Assert.True(( r2 = ValueNone ))
-        Assert.True(( cnt = 1 ))
+        Assert.StrictEqual( ValueNone, r2 )
+        Assert.StrictEqual( 1, cnt )
 
         let r3 = GetAllTraps dm
-        Assert.True(( r3.Length = 1 ))
+        Assert.StrictEqual( 1, r3.Length )
 
         let r4 = GetCounterValue 1 dm
-        Assert.True(( r4 = 1 ))
+        Assert.StrictEqual( 1, r4 )
 
     [<Fact>]
     member _.TestUnitReady_002() =
@@ -223,25 +223,25 @@ type DebugMedia_Test () =
         let dm = new DebugMedia( stat_stub, defaultConf, k1, lun_me.fromPrim 1UL, 1u ) :> IMedia
         let mutable cnt = 0
         stub_media.p_TestUnitReady <- ( fun itt src ->
-            Assert.True(( itt = itt_me.fromPrim 99u ))
-            Assert.True(( Functions.IsSame src defaultCommandSource ))
+            Assert.StrictEqual( itt_me.fromPrim 99u, itt )
+            Assert.True( Functions.IsSame src defaultCommandSource )
             cnt <- cnt + 1
             ValueNone
         )
 
         AddCounterAction 1 ( MediaCtrlReq.U_Format() ) dm
         let r1 = GetAllTraps dm
-        Assert.True(( r1.Length = 1 ))
+        Assert.StrictEqual( 1, r1.Length )
 
         let r2 = dm.TestUnitReady ( itt_me.fromPrim 99u ) defaultCommandSource
-        Assert.True(( r2 = ValueNone ))
-        Assert.True(( cnt = 1 ))
+        Assert.StrictEqual( ValueNone, r2 )
+        Assert.StrictEqual( 1, cnt )
 
         let r3 = GetAllTraps dm
-        Assert.True(( r3.Length = 1 ))
+        Assert.StrictEqual( 1, r3.Length )
 
         let r4 = GetCounterValue 1 dm
-        Assert.True(( r4 = 0 ))
+        Assert.StrictEqual( 0, r4 )
 
     [<Fact>]
     member _.TestUnitReady_003() =
@@ -252,8 +252,8 @@ type DebugMedia_Test () =
         let dm = new DebugMedia( stat_stub, defaultConf, k1, lun_me.fromPrim 1UL, 1u ) :> IMedia
         let mutable cnt = 0
         stub_media.p_TestUnitReady <- ( fun itt src ->
-            Assert.True(( itt = itt_me.fromPrim 99u ))
-            Assert.True(( Functions.IsSame src defaultCommandSource ))
+            Assert.StrictEqual( itt_me.fromPrim 99u, itt )
+            Assert.True( Functions.IsSame src defaultCommandSource )
             cnt <- cnt + 1
             ValueNone
         )
@@ -262,12 +262,12 @@ type DebugMedia_Test () =
             AddCounterAction i ( MediaCtrlReq.U_TestUnitReady() ) dm
 
         let r2 = dm.TestUnitReady ( itt_me.fromPrim 99u ) defaultCommandSource
-        Assert.True(( r2 = ValueNone ))
-        Assert.True(( cnt = 1 ))
+        Assert.StrictEqual( ValueNone, r2 )
+        Assert.StrictEqual( 1, cnt )
 
         for i = 1 to Constants.DEBUG_MEDIA_MAX_TRAP_COUNT do
             let r4 = GetCounterValue i dm
-            Assert.True(( r4 = 1 ))
+            Assert.StrictEqual( 1, r4 )
 
     [<Fact>]
     member _.TestUnitReady_004() =
@@ -278,8 +278,8 @@ type DebugMedia_Test () =
         let dm = new DebugMedia( stat_stub, defaultConf, k1, lun_me.fromPrim 1UL, 1u ) :> IMedia
         let mutable cnt = 0
         stub_media.p_TestUnitReady <- ( fun itt src ->
-            Assert.True(( itt = itt_me.fromPrim 99u ))
-            Assert.True(( Functions.IsSame src defaultCommandSource ))
+            Assert.StrictEqual( itt_me.fromPrim 99u, itt )
+            Assert.True( Functions.IsSame src defaultCommandSource )
             cnt <- cnt + 1
             ValueNone
         )
@@ -295,8 +295,8 @@ type DebugMedia_Test () =
         let endTime = Environment.TickCount64
         Assert.True(( endTime - startTime < 5000 ))
 
-        Assert.True(( r2 = ValueNone ))
-        Assert.True(( cnt = 1 ))
+        Assert.StrictEqual( ValueNone, r2 )
+        Assert.StrictEqual( 1, cnt )
 
 
     [<Fact>]
@@ -308,25 +308,25 @@ type DebugMedia_Test () =
         let dm = new DebugMedia( stat_stub, defaultConf, k1, lun_me.fromPrim 1UL, 1u ) :> IMedia
         let mutable cnt = 0
         stub_media.p_ReadCapacity <- ( fun itt src ->
-            Assert.True(( itt = itt_me.fromPrim 99u ))
-            Assert.True(( Functions.IsSame src defaultCommandSource ))
+            Assert.StrictEqual( itt_me.fromPrim 99u, itt )
+            Assert.True( Functions.IsSame src defaultCommandSource )
             cnt <- cnt + 1
-            123UL
+            blkcnt_me.ofUInt64 123UL
         )
 
         AddCounterAction 1 ( MediaCtrlReq.U_ReadCapacity() ) dm
         let r1 = GetAllTraps dm
-        Assert.True(( r1.Length = 1 ))
+        Assert.StrictEqual( 1, r1.Length )
 
         let r2 = dm.ReadCapacity ( itt_me.fromPrim 99u ) defaultCommandSource
-        Assert.True(( r2 = 123UL ))
-        Assert.True(( cnt = 1 ))
+        Assert.StrictEqual( blkcnt_me.ofUInt64 123UL, r2 )
+        Assert.StrictEqual( 1, cnt )
 
         let r3 = GetAllTraps dm
-        Assert.True(( r3.Length = 1 ))
+        Assert.StrictEqual( 1, r3.Length )
 
         let r4 = GetCounterValue 1 dm
-        Assert.True(( r4 = 1 ))
+        Assert.StrictEqual( 1, r4 )
 
     [<Fact>]
     member _.ReadCapacity_002() =
@@ -337,25 +337,25 @@ type DebugMedia_Test () =
         let dm = new DebugMedia( stat_stub, defaultConf, k1, lun_me.fromPrim 1UL, 1u ) :> IMedia
         let mutable cnt = 0
         stub_media.p_ReadCapacity <- ( fun itt src ->
-            Assert.True(( itt = itt_me.fromPrim 99u ))
-            Assert.True(( Functions.IsSame src defaultCommandSource ))
+            Assert.StrictEqual( itt_me.fromPrim 99u, itt )
+            Assert.True( Functions.IsSame src defaultCommandSource )
             cnt <- cnt + 1
-            123UL
+            blkcnt_me.ofUInt64 123UL
         )
 
         AddCounterAction 1 ( MediaCtrlReq.U_TestUnitReady() ) dm
         let r1 = GetAllTraps dm
-        Assert.True(( r1.Length = 1 ))
+        Assert.StrictEqual( 1, r1.Length )
 
         let r2 = dm.ReadCapacity ( itt_me.fromPrim 99u ) defaultCommandSource
-        Assert.True(( r2 = 123UL ))
-        Assert.True(( cnt = 1 ))
+        Assert.StrictEqual( blkcnt_me.ofUInt64 123UL, r2 )
+        Assert.StrictEqual( 1, cnt )
 
         let r3 = GetAllTraps dm
-        Assert.True(( r3.Length = 1 ))
+        Assert.StrictEqual( 1, r3.Length )
 
         let r4 = GetCounterValue 1 dm
-        Assert.True(( r4 = 0 ))
+        Assert.StrictEqual( 0, r4 )
 
     [<Fact>]
     member _.ReadCapacity_003() =
@@ -366,22 +366,22 @@ type DebugMedia_Test () =
         let dm = new DebugMedia( stat_stub, defaultConf, k1, lun_me.fromPrim 1UL, 1u ) :> IMedia
         let mutable cnt = 0
         stub_media.p_ReadCapacity <- ( fun itt src ->
-            Assert.True(( itt = itt_me.fromPrim 99u ))
-            Assert.True(( Functions.IsSame src defaultCommandSource ))
+            Assert.StrictEqual( itt_me.fromPrim 99u, itt )
+            Assert.True( Functions.IsSame src defaultCommandSource )
             cnt <- cnt + 1
-            123UL
+            blkcnt_me.ofUInt64 123UL
         )
 
         for i = 1 to Constants.DEBUG_MEDIA_MAX_TRAP_COUNT do
             AddCounterAction i ( MediaCtrlReq.U_ReadCapacity() ) dm
 
         let r2 = dm.ReadCapacity ( itt_me.fromPrim 99u ) defaultCommandSource
-        Assert.True(( r2 = 123UL ))
-        Assert.True(( cnt = 1 ))
+        Assert.StrictEqual( blkcnt_me.ofUInt64 123UL, r2 )
+        Assert.StrictEqual( 1, cnt )
 
         for i = 1 to Constants.DEBUG_MEDIA_MAX_TRAP_COUNT do
             let r4 = GetCounterValue i dm
-            Assert.True(( r4 = 1 ))
+            Assert.StrictEqual( 1, r4 )
 
     [<Fact>]
     member _.ReadCapacity_004() =
@@ -392,10 +392,10 @@ type DebugMedia_Test () =
         let dm = new DebugMedia( stat_stub, defaultConf, k1, lun_me.fromPrim 1UL, 1u ) :> IMedia
         let mutable cnt = 0
         stub_media.p_ReadCapacity <- ( fun itt src ->
-            Assert.True(( itt = itt_me.fromPrim 99u ))
-            Assert.True(( Functions.IsSame src defaultCommandSource ))
+            Assert.StrictEqual( itt_me.fromPrim 99u, itt )
+            Assert.True( Functions.IsSame src defaultCommandSource )
             cnt <- cnt + 1
-            123UL
+            blkcnt_me.ofUInt64 123UL
         )
 
         // Add delay action
@@ -409,8 +409,8 @@ type DebugMedia_Test () =
         let endTime = Environment.TickCount64
         Assert.True(( endTime - startTime < 5000 ))
 
-        Assert.True(( r2 = 123UL ))
-        Assert.True(( cnt = 1 ))
+        Assert.StrictEqual( blkcnt_me.ofUInt64 123UL, r2 )
+        Assert.StrictEqual( 1, cnt )
 
     [<Fact>]
     member _.Read_001() =
@@ -421,28 +421,28 @@ type DebugMedia_Test () =
         let dm = new DebugMedia( stat_stub, defaultConf, k1, lun_me.fromPrim 1UL, 1u ) :> IMedia
         let mutable cnt = 0
         stub_media.p_Read <- ( fun itt src lba buf ->
-            Assert.True(( itt = itt_me.fromPrim 99u ))
-            Assert.True(( Functions.IsSame src defaultCommandSource ))
+            Assert.StrictEqual( itt_me.fromPrim 99u, itt )
+            Assert.True( Functions.IsSame src defaultCommandSource )
             cnt <- cnt + 1
             Task.FromResult 112
         )
 
         AddCounterAction 1 ( MediaCtrlReq.U_Read({ StartLBA = 10UL; EndLBA = 20UL; }) ) dm
         let r1 = GetAllTraps dm
-        Assert.True(( r1.Length = 1 ))
+        Assert.StrictEqual( 1, r1.Length )
 
         let r2 =
             let buf = Array.zeroCreate< byte >( 512 * 10 )
             dm.Read ( itt_me.fromPrim 99u ) defaultCommandSource blkcnt_me.zero64 ( ArraySegment( buf, 0, buf.Length ) )
             |> Functions.RunTaskSynchronously
-        Assert.True(( r2 = 112 ))
-        Assert.True(( cnt = 1 ))
+        Assert.StrictEqual( 112, r2 )
+        Assert.StrictEqual( 1, cnt )
 
         let r3 = GetAllTraps dm
-        Assert.True(( r3.Length = 1 ))
+        Assert.StrictEqual( 1, r3.Length )
 
         let r4 = GetCounterValue 1 dm
-        Assert.True(( r4 = 0 ))
+        Assert.StrictEqual( 0, r4 )
 
     [<Fact>]
     member _.Read_002() =
@@ -459,20 +459,20 @@ type DebugMedia_Test () =
 
         AddCounterAction 1 ( MediaCtrlReq.U_Read({ StartLBA = 10UL; EndLBA = 20UL; }) ) dm
         let r1 = GetAllTraps dm
-        Assert.True(( r1.Length = 1 ))
+        Assert.StrictEqual( 1, r1.Length )
 
         let r2 =
             let buf = Array.zeroCreate< byte >( 512 * 11 )
             dm.Read ( itt_me.fromPrim 99u ) defaultCommandSource ( blkcnt_me.ofUInt64 10UL ) ( ArraySegment( buf, 0, buf.Length ) )
             |> Functions.RunTaskSynchronously
-        Assert.True(( r2 = 112 ))
-        Assert.True(( cnt = 1 ))
+        Assert.StrictEqual( 112, r2 )
+        Assert.StrictEqual( 1, cnt )
 
         let r3 = GetAllTraps dm
-        Assert.True(( r3.Length = 1 ))
+        Assert.StrictEqual( 1, r3.Length )
 
         let r4 = GetCounterValue 1 dm
-        Assert.True(( r4 = 1 ))
+        Assert.StrictEqual( 1, r4 )
 
     [<Fact>]
     member _.Read_003() =
@@ -489,20 +489,20 @@ type DebugMedia_Test () =
 
         AddCounterAction 1 ( MediaCtrlReq.U_Read({ StartLBA = 10UL; EndLBA = 20UL; }) ) dm
         let r1 = GetAllTraps dm
-        Assert.True(( r1.Length = 1 ))
+        Assert.StrictEqual( 1, r1.Length )
 
         let r2 =
             let buf = Array.zeroCreate< byte >( 512 * 1 )
             dm.Read ( itt_me.fromPrim 99u ) defaultCommandSource ( blkcnt_me.ofUInt64 20UL ) ( ArraySegment( buf, 0, buf.Length ) )
             |> Functions.RunTaskSynchronously
-        Assert.True(( r2 = 112 ))
-        Assert.True(( cnt = 1 ))
+        Assert.StrictEqual( 112, r2 )
+        Assert.StrictEqual( 1, cnt )
 
         let r3 = GetAllTraps dm
-        Assert.True(( r3.Length = 1 ))
+        Assert.StrictEqual( 1, r3.Length )
 
         let r4 = GetCounterValue 1 dm
-        Assert.True(( r4 = 1 ))
+        Assert.StrictEqual( 1, r4 )
 
     [<Fact>]
     member _.Read_004() =
@@ -519,20 +519,20 @@ type DebugMedia_Test () =
 
         AddCounterAction 1 ( MediaCtrlReq.U_Read({ StartLBA = 10UL; EndLBA = 20UL; }) ) dm
         let r1 = GetAllTraps dm
-        Assert.True(( r1.Length = 1 ))
+        Assert.StrictEqual( 1, r1.Length )
 
         let r2 =
             let buf = Array.zeroCreate< byte >( 512 * 1 )
             dm.Read ( itt_me.fromPrim 99u ) defaultCommandSource ( blkcnt_me.ofUInt64 21UL ) ( ArraySegment( buf, 0, buf.Length ) )
             |> Functions.RunTaskSynchronously
-        Assert.True(( r2 = 112 ))
-        Assert.True(( cnt = 1 ))
+        Assert.StrictEqual( 112, r2 )
+        Assert.StrictEqual( 1, cnt )
 
         let r3 = GetAllTraps dm
-        Assert.True(( r3.Length = 1 ))
+        Assert.StrictEqual( 1, r3.Length )
 
         let r4 = GetCounterValue 1 dm
-        Assert.True(( r4 = 0 ))
+        Assert.StrictEqual( 0, r4 )
 
     [<Fact>]
     member _.Read_005() =
@@ -549,20 +549,20 @@ type DebugMedia_Test () =
 
         AddCounterAction 1 ( MediaCtrlReq.U_TestUnitReady() ) dm
         let r1 = GetAllTraps dm
-        Assert.True(( r1.Length = 1 ))
+        Assert.StrictEqual( 1, r1.Length )
 
         let r2 =
             let buf = Array.zeroCreate< byte >( 512 * 1 )
             dm.Read ( itt_me.fromPrim 99u ) defaultCommandSource blkcnt_me.zero64 ( ArraySegment( buf, 0, buf.Length ) )
             |> Functions.RunTaskSynchronously
-        Assert.True(( r2 = 112 ))
-        Assert.True(( cnt = 1 ))
+        Assert.StrictEqual( 112, r2 )
+        Assert.StrictEqual( 1, cnt )
 
         let r3 = GetAllTraps dm
-        Assert.True(( r3.Length = 1 ))
+        Assert.StrictEqual( 1, r3.Length )
 
         let r4 = GetCounterValue 1 dm
-        Assert.True(( r4 = 0 ))
+        Assert.StrictEqual( 0, r4 )
 
     [<Fact>]
     member _.Read_006() =
@@ -584,12 +584,12 @@ type DebugMedia_Test () =
         let r2 =
             dm.Read ( itt_me.fromPrim 99u ) defaultCommandSource ( blkcnt_me.ofUInt64 10UL ) ( ArraySegment( buf, 0, buf.Length ) )
             |> Functions.RunTaskSynchronously
-        Assert.True(( r2 = 112 ))
-        Assert.True(( cnt = 1 ))
+        Assert.StrictEqual( 112, r2 )
+        Assert.StrictEqual( 1, cnt )
 
         for i = 1 to Constants.DEBUG_MEDIA_MAX_TRAP_COUNT do
             let r4 = GetCounterValue i dm
-            Assert.True(( r4 = 1 ))
+            Assert.StrictEqual( 1, r4 )
 
     [<Fact>]
     member _.Read_007() =
@@ -618,8 +618,8 @@ type DebugMedia_Test () =
         let endTime = Environment.TickCount64
         Assert.True(( endTime - startTime >= 1000 ))
 
-        Assert.True(( r2 = 112 ))
-        Assert.True(( cnt = 1 ))
+        Assert.StrictEqual( 112, r2 )
+        Assert.StrictEqual( 1, cnt )
 
     [<Fact>]
     member _.Write_001() =
@@ -630,28 +630,28 @@ type DebugMedia_Test () =
         let dm = new DebugMedia( stat_stub, defaultConf, k1, lun_me.fromPrim 1UL, 1u ) :> IMedia
         let mutable cnt = 0
         stub_media.p_Write <- ( fun itt src lba off buf ->
-            Assert.True(( itt = itt_me.fromPrim 99u ))
-            Assert.True(( Functions.IsSame src defaultCommandSource ))
+            Assert.StrictEqual( itt_me.fromPrim 99u, itt )
+            Assert.True( Functions.IsSame src defaultCommandSource )
             cnt <- cnt + 1
             Task.FromResult 112
         )
 
         AddCounterAction 1 ( MediaCtrlReq.U_Write({ StartLBA = 10UL; EndLBA = 20UL; }) ) dm
         let r1 = GetAllTraps dm
-        Assert.True(( r1.Length = 1 ))
+        Assert.StrictEqual( 1, r1.Length )
 
         let r2 =
             let buf = Array.zeroCreate< byte >( 512 * 10 )
             dm.Write ( itt_me.fromPrim 99u ) defaultCommandSource blkcnt_me.zero64 0UL ( ArraySegment( buf, 0, buf.Length ) )
             |> Functions.RunTaskSynchronously
-        Assert.True(( r2 = 112 ))
-        Assert.True(( cnt = 1 ))
+        Assert.StrictEqual( 112, r2 )
+        Assert.StrictEqual( 1, cnt )
 
         let r3 = GetAllTraps dm
-        Assert.True(( r3.Length = 1 ))
+        Assert.StrictEqual( 1, r3.Length )
 
         let r4 = GetCounterValue 1 dm
-        Assert.True(( r4 = 0 ))
+        Assert.StrictEqual( 0, r4 )
 
     [<Fact>]
     member _.Write_002() =
@@ -668,20 +668,20 @@ type DebugMedia_Test () =
 
         AddCounterAction 1 ( MediaCtrlReq.U_Write({ StartLBA = 10UL; EndLBA = 20UL; }) ) dm
         let r1 = GetAllTraps dm
-        Assert.True(( r1.Length = 1 ))
+        Assert.StrictEqual( 1, r1.Length )
 
         let r2 =
             let buf = Array.zeroCreate< byte >( 512 * 11 )
             dm.Write ( itt_me.fromPrim 99u ) defaultCommandSource blkcnt_me.zero64 0UL ( ArraySegment( buf, 0, buf.Length ) )
             |> Functions.RunTaskSynchronously
-        Assert.True(( r2 = 112 ))
-        Assert.True(( cnt = 1 ))
+        Assert.StrictEqual( 112, r2 )
+        Assert.StrictEqual( 1, cnt )
 
         let r3 = GetAllTraps dm
-        Assert.True(( r3.Length = 1 ))
+        Assert.StrictEqual( 1, r3.Length )
 
         let r4 = GetCounterValue 1 dm
-        Assert.True(( r4 = 1 ))
+        Assert.StrictEqual( 1, r4 )
 
     [<Fact>]
     member _.Write_003() =
@@ -698,20 +698,20 @@ type DebugMedia_Test () =
 
         AddCounterAction 1 ( MediaCtrlReq.U_Write({ StartLBA = 10UL; EndLBA = 20UL; }) ) dm
         let r1 = GetAllTraps dm
-        Assert.True(( r1.Length = 1 ))
+        Assert.StrictEqual( 1, r1.Length )
 
         let r2 =
             let buf = Array.zeroCreate< byte >( 512 * 1 )
             dm.Write ( itt_me.fromPrim 99u ) defaultCommandSource ( blkcnt_me.ofUInt64 20UL ) 0UL ( ArraySegment( buf, 0, buf.Length ) )
             |> Functions.RunTaskSynchronously
-        Assert.True(( r2 = 112 ))
-        Assert.True(( cnt = 1 ))
+        Assert.StrictEqual( 112, r2 )
+        Assert.StrictEqual( 1, cnt )
 
         let r3 = GetAllTraps dm
-        Assert.True(( r3.Length = 1 ))
+        Assert.StrictEqual( 1, r3.Length )
 
         let r4 = GetCounterValue 1 dm
-        Assert.True(( r4 = 1 ))
+        Assert.StrictEqual( 1, r4 )
 
     [<Fact>]
     member _.Write_004() =
@@ -728,20 +728,20 @@ type DebugMedia_Test () =
 
         AddCounterAction 1 ( MediaCtrlReq.U_Write({ StartLBA = 10UL; EndLBA = 20UL; }) ) dm
         let r1 = GetAllTraps dm
-        Assert.True(( r1.Length = 1 ))
+        Assert.StrictEqual( 1, r1.Length )
 
         let r2 =
             let buf = Array.zeroCreate< byte >( 512 * 1 )
             dm.Write ( itt_me.fromPrim 99u ) defaultCommandSource ( blkcnt_me.ofUInt64 21UL ) 0UL ( ArraySegment( buf, 0, buf.Length ) )
             |> Functions.RunTaskSynchronously
-        Assert.True(( r2 = 112 ))
-        Assert.True(( cnt = 1 ))
+        Assert.StrictEqual( 112, r2 )
+        Assert.StrictEqual( 1, cnt )
 
         let r3 = GetAllTraps dm
-        Assert.True(( r3.Length = 1 ))
+        Assert.StrictEqual( 1, r3.Length )
 
         let r4 = GetCounterValue 1 dm
-        Assert.True(( r4 = 0 ))
+        Assert.StrictEqual( 0, r4 )
 
     [<Fact>]
     member _.Write_005() =
@@ -758,20 +758,20 @@ type DebugMedia_Test () =
 
         AddCounterAction 1 ( MediaCtrlReq.U_TestUnitReady() ) dm
         let r1 = GetAllTraps dm
-        Assert.True(( r1.Length = 1 ))
+        Assert.StrictEqual( 1, r1.Length )
 
         let r2 =
             let buf = Array.zeroCreate< byte >( 512 * 1 )
             dm.Write ( itt_me.fromPrim 99u ) defaultCommandSource blkcnt_me.zero64 0UL ( ArraySegment( buf, 0, buf.Length ) )
             |> Functions.RunTaskSynchronously
-        Assert.True(( r2 = 112 ))
-        Assert.True(( cnt = 1 ))
+        Assert.StrictEqual( 112, r2 )
+        Assert.StrictEqual( 1, cnt )
 
         let r3 = GetAllTraps dm
-        Assert.True(( r3.Length = 1 ))
+        Assert.StrictEqual( 1, r3.Length )
 
         let r4 = GetCounterValue 1 dm
-        Assert.True(( r4 = 0 ))
+        Assert.StrictEqual( 0, r4 )
 
     [<Fact>]
     member _.Write_006() =
@@ -793,12 +793,12 @@ type DebugMedia_Test () =
         let r2 =
             dm.Write ( itt_me.fromPrim 99u ) defaultCommandSource ( blkcnt_me.ofUInt64 10UL ) 0UL ( ArraySegment( buf, 0, buf.Length ) )
             |> Functions.RunTaskSynchronously
-        Assert.True(( r2 = 112 ))
-        Assert.True(( cnt = 1 ))
+        Assert.StrictEqual( 112, r2 )
+        Assert.StrictEqual( 1, cnt )
 
         for i = 1 to Constants.DEBUG_MEDIA_MAX_TRAP_COUNT do
             let r4 = GetCounterValue i dm
-            Assert.True(( r4 = 1 ))
+            Assert.StrictEqual( 1, r4 )
 
     [<Fact>]
     member _.Write_007() =
@@ -828,8 +828,8 @@ type DebugMedia_Test () =
         let endTime = Environment.TickCount64
         Assert.True(( endTime - startTime >= 1000 ))
 
-        Assert.True(( r2 = 112 ))
-        Assert.True(( cnt = 1 ))
+        Assert.StrictEqual( 112, r2 )
+        Assert.StrictEqual( 1, cnt )
 
     [<Fact>]
     member _.Format_001() =
@@ -840,25 +840,25 @@ type DebugMedia_Test () =
         let dm = new DebugMedia( stat_stub, defaultConf, k1, lun_me.fromPrim 1UL, 1u ) :> IMedia
         let mutable cnt = 0
         stub_media.p_Format<- ( fun itt src ->
-            Assert.True(( itt = itt_me.fromPrim 99u ))
-            Assert.True(( Functions.IsSame src defaultCommandSource ))
+            Assert.StrictEqual( itt_me.fromPrim 99u, itt )
+            Assert.True( Functions.IsSame src defaultCommandSource )
             cnt <- cnt + 1
             Task.FromResult ()
         )
 
         AddCounterAction 1 ( MediaCtrlReq.U_Format() ) dm
         let r1 = GetAllTraps dm
-        Assert.True(( r1.Length = 1 ))
+        Assert.StrictEqual( 1, r1.Length )
 
         dm.Format ( itt_me.fromPrim 99u ) defaultCommandSource
         |> Functions.RunTaskSynchronously
-        Assert.True(( cnt = 1 ))
+        Assert.StrictEqual( 1, cnt )
 
         let r3 = GetAllTraps dm
-        Assert.True(( r3.Length = 1 ))
+        Assert.StrictEqual( 1, r3.Length )
 
         let r4 = GetCounterValue 1 dm
-        Assert.True(( r4 = 1 ))
+        Assert.StrictEqual( 1, r4 )
 
     [<Fact>]
     member _.Format_002() =
@@ -875,17 +875,17 @@ type DebugMedia_Test () =
 
         AddCounterAction 1 ( MediaCtrlReq.U_TestUnitReady() ) dm
         let r1 = GetAllTraps dm
-        Assert.True(( r1.Length = 1 ))
+        Assert.StrictEqual( 1, r1.Length )
 
         dm.Format ( itt_me.fromPrim 99u ) defaultCommandSource
         |> Functions.RunTaskSynchronously
-        Assert.True(( cnt = 1 ))
+        Assert.StrictEqual( 1, cnt )
 
         let r3 = GetAllTraps dm
-        Assert.True(( r3.Length = 1 ))
+        Assert.StrictEqual( 1, r3.Length )
 
         let r4 = GetCounterValue 1 dm
-        Assert.True(( r4 = 0 ))
+        Assert.StrictEqual( 0, r4 )
 
     [<Fact>]
     member _.Format_003() =
@@ -905,11 +905,11 @@ type DebugMedia_Test () =
 
         dm.Format ( itt_me.fromPrim 99u ) defaultCommandSource
         |> Functions.RunTaskSynchronously
-        Assert.True(( cnt = 1 ))
+        Assert.StrictEqual( 1, cnt )
 
         for i = 1 to Constants.DEBUG_MEDIA_MAX_TRAP_COUNT do
             let r4 = GetCounterValue i dm
-            Assert.True(( r4 = 1 ))
+            Assert.StrictEqual( 1, r4 )
 
     [<Fact>]
     member _.Format_004() =
@@ -936,7 +936,7 @@ type DebugMedia_Test () =
         let endTime = Environment.TickCount64
         Assert.True(( endTime - startTime >= 1000 ))
 
-        Assert.True(( cnt = 1 ))
+        Assert.StrictEqual( 1, cnt )
 
     [<Fact>]
     member _.NotifyLUReset_001() =
@@ -953,10 +953,10 @@ type DebugMedia_Test () =
         AddCounterAction 1 ( MediaCtrlReq.U_Format() ) dm
 
         dm.NotifyLUReset ValueNone ValueNone
-        Assert.True(( cnt = 1 ))
+        Assert.StrictEqual( 1, cnt )
 
         let r4 = GetCounterValue 1 dm
-        Assert.True(( r4 = 0 ))
+        Assert.StrictEqual( 0, r4 )
 
     [<Fact>]
     member _.MediaControl_GetAllTraps_001() =
@@ -967,7 +967,7 @@ type DebugMedia_Test () =
         let dm = new DebugMedia( stat_stub, defaultConf, k1, lun_me.fromPrim 1UL, 1u ) :> IMedia
 
         let r1 = GetAllTraps dm
-        Assert.True(( r1.Length = 0 ))
+        Assert.Empty r1
 
 
     [<Fact>]
@@ -981,12 +981,12 @@ type DebugMedia_Test () =
         AddCounterAction 1 ( MediaCtrlReq.U_Format() ) dm
 
         let r1 = GetAllTraps dm
-        Assert.True(( r1.Length = 1 ))
-        Assert.True(( r1.[0].Event.IsU_Format ))
+        Assert.StrictEqual( 1, r1.Length )
+        Assert.True r1.[0].Event.IsU_Format
         match r1.[0].Action with
         | MediaCtrlRes.U_Count( z ) ->
-            Assert.True(( z.Index = 1 ))
-            Assert.True(( z.Value = 0 ))
+            Assert.StrictEqual( 1, z.Index )
+            Assert.StrictEqual( 0, z.Value )
         | _ ->
             Assert.Fail __LINE__
 
@@ -1002,14 +1002,14 @@ type DebugMedia_Test () =
             AddCounterAction i ( MediaCtrlReq.U_Format() ) dm
 
         let r1 = GetAllTraps dm
-        Assert.True(( r1.Length = Constants.DEBUG_MEDIA_MAX_TRAP_COUNT ))
+        Assert.StrictEqual( Constants.DEBUG_MEDIA_MAX_TRAP_COUNT, r1.Length )
 
         for i = 1 to Constants.DEBUG_MEDIA_MAX_TRAP_COUNT do
-            Assert.True(( r1.[ i - 1 ].Event.IsU_Format ))
+            Assert.True r1.[ i - 1 ].Event.IsU_Format
             match r1.[ i - 1 ].Action with
             | MediaCtrlRes.U_Count( z ) ->
-                Assert.True(( z.Index = i ))
-                Assert.True(( z.Value = 0 ))
+                Assert.StrictEqual( i, z.Index )
+                Assert.StrictEqual( 0, z.Value )
             | _ ->
                 Assert.Fail __LINE__
 
@@ -1024,8 +1024,8 @@ type DebugMedia_Test () =
         AddCounterAction 1 ( MediaCtrlReq.U_TestUnitReady() ) dm
             
         let r2 = GetAllTraps dm
-        Assert.True(( r2.Length = 1 ))
-        Assert.True (( r2.[0].Event.IsU_TestUnitReady ))
+        Assert.StrictEqual( 1, r2.Length )
+        Assert.True r2.[0].Event.IsU_TestUnitReady
 
     [<Fact>]
     member _.MediaControl_GetAllTraps_Event_ReadCapacity() =
@@ -1038,8 +1038,8 @@ type DebugMedia_Test () =
         AddCounterAction 1 ( MediaCtrlReq.U_ReadCapacity() ) dm
 
         let r2 = GetAllTraps dm
-        Assert.True(( r2.Length = 1 ))
-        Assert.True (( r2.[0].Event.IsU_ReadCapacity ))
+        Assert.StrictEqual( 1, r2.Length )
+        Assert.True r2.[0].Event.IsU_ReadCapacity
 
     [<Fact>]
     member _.MediaControl_GetAllTraps_Event_Read() =
@@ -1052,12 +1052,12 @@ type DebugMedia_Test () =
         AddCounterAction 1 ( MediaCtrlReq.U_Read({ StartLBA = 0UL; EndLBA = 1UL; }) ) dm
 
         let r2 = GetAllTraps dm
-        Assert.True(( r2.Length = 1 ))
+        Assert.StrictEqual( 1, r2.Length )
 
         match r2.[0].Event with
         | MediaCtrlRes.U_Read( z ) ->
-            Assert.True(( z.StartLBA = 0UL ))
-            Assert.True(( z.EndLBA = 1UL ))
+            Assert.StrictEqual( 0UL, z.StartLBA )
+            Assert.StrictEqual( 1UL, z.EndLBA )
         | _ ->
             Assert.Fail __LINE__
 
@@ -1072,11 +1072,11 @@ type DebugMedia_Test () =
         AddCounterAction 1 ( MediaCtrlReq.U_Write({ StartLBA = 0UL; EndLBA = 1UL; }) ) dm
 
         let r2 = GetAllTraps dm
-        Assert.True(( r2.Length = 1 ))
+        Assert.StrictEqual( 1, r2.Length )
         match r2.[0].Event with
         | MediaCtrlRes.U_Write( z ) ->
-            Assert.True(( z.StartLBA = 0UL ))
-            Assert.True(( z.EndLBA = 1UL ))
+            Assert.StrictEqual( 0UL, z.StartLBA )
+            Assert.StrictEqual( 1UL, z.EndLBA )
         | _ ->
             Assert.Fail __LINE__
 
@@ -1091,8 +1091,8 @@ type DebugMedia_Test () =
         AddCounterAction 1 ( MediaCtrlReq.U_Format() ) dm
 
         let r2 = GetAllTraps dm
-        Assert.True(( r2.Length = 1 ))
-        Assert.True(( r2.[0].Event.IsU_Format ))
+        Assert.StrictEqual( 1, r2.Length )
+        Assert.True r2.[0].Event.IsU_Format
 
     [<Fact>]
     member _.MediaControl_GetAllTraps_Action_ACA() =
@@ -1108,10 +1108,10 @@ type DebugMedia_Test () =
         })
 
         let r2 = GetAllTraps dm
-        Assert.True(( r2.Length = 1 ))
+        Assert.StrictEqual( 1, r2.Length )
         match r2.[0].Action with
         | MediaCtrlRes.U_ACA( z ) ->
-            Assert.True(( z = "zzzzzz" ))
+            Assert.StrictEqual( "zzzzzz", z )
         | _ ->
             Assert.Fail __LINE__
 
@@ -1129,10 +1129,10 @@ type DebugMedia_Test () =
         })
 
         let r2 = GetAllTraps dm
-        Assert.True(( r2.Length = 1 ))
+        Assert.StrictEqual( 1, r2.Length )
         match r2.[0].Action with
         | MediaCtrlRes.U_LUReset( z ) ->
-            Assert.True(( z = "yyyyy" ))
+            Assert.StrictEqual( "yyyyy", z )
         | _ ->
             Assert.Fail __LINE__
 
@@ -1147,11 +1147,11 @@ type DebugMedia_Test () =
         AddCounterAction 5 ( MediaCtrlReq.U_Format() ) dm
 
         let r2 = GetAllTraps dm
-        Assert.True(( r2.Length = 1 ))
+        Assert.StrictEqual( 1, r2.Length )
         match r2.[0].Action with
         | MediaCtrlRes.U_Count( z ) ->
-            Assert.True(( z.Index = 5 ))
-            Assert.True(( z.Value = 0 ))
+            Assert.StrictEqual( 5, z.Index )
+            Assert.StrictEqual( 0, z.Value )
         | _ ->
             Assert.Fail __LINE__
 
@@ -1169,10 +1169,10 @@ type DebugMedia_Test () =
         })
 
         let r2 = GetAllTraps dm
-        Assert.True(( r2.Length = 1 ))
+        Assert.StrictEqual( 1, r2.Length )
         match r2.[0].Action with
         | MediaCtrlRes.U_Delay( z ) ->
-            Assert.True(( z = 99 ))
+            Assert.StrictEqual( 99, z )
         | _ ->
             Assert.Fail __LINE__
 
@@ -1196,13 +1196,13 @@ type DebugMedia_Test () =
             )
         match r1 with
         | MediaCtrlRes.U_AddTrapResult( y ) ->
-            Assert.False(( y.Result ))
-            Assert.True(( y.ErrorMessage.StartsWith "The number of registered traps has exceeded the limit" ))
+            Assert.False y.Result
+            Assert.StartsWith( "The number of registered traps has exceeded the limit", y.ErrorMessage )
         | _ ->
             Assert.Fail __LINE__
 
         let r2 = GetAllTraps dm
-        Assert.True(( r2.Length = Constants.DEBUG_MEDIA_MAX_TRAP_COUNT ))
+        Assert.StrictEqual( Constants.DEBUG_MEDIA_MAX_TRAP_COUNT, r2.Length )
 
     [<Fact>]
     member _.MediaControl_AddTrap_002() =
@@ -1221,19 +1221,19 @@ type DebugMedia_Test () =
         })
 
         let r2 = GetAllTraps dm
-        Assert.True(( r2.Length = 1 ))
+        Assert.StrictEqual( 1, r2.Length )
 
         match r2.[0].Event with
         | MediaCtrlRes.U_Read( x ) ->
-            Assert.True(( x.StartLBA = 1UL ))
-            Assert.True(( x.EndLBA = 2UL ))
+            Assert.StrictEqual( 1UL, x.StartLBA )
+            Assert.StrictEqual( 2UL, x.EndLBA )
         | _ ->
             Assert.Fail __LINE__
 
         match r2.[0].Action with
         | MediaCtrlRes.U_Count( x ) ->
-            Assert.True(( x.Index = 1 ))
-            Assert.True(( x.Value = 0 ))
+            Assert.StrictEqual( 1, x.Index )
+            Assert.StrictEqual( 0, x.Value )
         | _ ->
             Assert.Fail __LINE__
 
@@ -1254,19 +1254,19 @@ type DebugMedia_Test () =
         })
 
         let r2 = GetAllTraps dm
-        Assert.True(( r2.Length = 1 ))
+        Assert.StrictEqual( 1, r2.Length )
 
         match r2.[0].Event with
         | MediaCtrlRes.U_Read( x ) ->
-            Assert.True(( x.StartLBA = 1UL ))
-            Assert.True(( x.EndLBA = 1UL ))
+            Assert.StrictEqual( 1UL, x.StartLBA )
+            Assert.StrictEqual( 1UL, x.EndLBA )
         | _ ->
             Assert.Fail __LINE__
 
         match r2.[0].Action with
         | MediaCtrlRes.U_Count( x ) ->
-            Assert.True(( x.Index = 1 ))
-            Assert.True(( x.Value = 0 ))
+            Assert.StrictEqual( 1, x.Index )
+            Assert.StrictEqual( 0, x.Value )
         | _ ->
             Assert.Fail __LINE__
 
@@ -1290,13 +1290,13 @@ type DebugMedia_Test () =
             )
         match r1 with
         | MediaCtrlRes.U_AddTrapResult( y ) ->
-            Assert.False(( y.Result ))
-            Assert.True(( y.ErrorMessage.StartsWith "Invalid value" ))
+            Assert.False y.Result
+            Assert.StartsWith( "Invalid value", y.ErrorMessage )
         | _ ->
             Assert.Fail __LINE__
 
         let r2 = GetAllTraps dm
-        Assert.True(( r2.Length = 0 ))
+        Assert.Empty r2
 
     [<Fact>]
     member _.MediaControl_AddTrap_005() =
@@ -1315,19 +1315,19 @@ type DebugMedia_Test () =
         })
 
         let r2 = GetAllTraps dm
-        Assert.True(( r2.Length = 1 ))
+        Assert.StrictEqual( 1, r2.Length )
 
         match r2.[0].Event with
         | MediaCtrlRes.U_Write( x ) ->
-            Assert.True(( x.StartLBA = 1UL ))
-            Assert.True(( x.EndLBA = 2UL ))
+            Assert.StrictEqual( 1UL, x.StartLBA )
+            Assert.StrictEqual( 2UL, x.EndLBA )
         | _ ->
             Assert.Fail __LINE__
 
         match r2.[0].Action with
         | MediaCtrlRes.U_Count( x ) ->
-            Assert.True(( x.Index = 1 ))
-            Assert.True(( x.Value = 0 ))
+            Assert.StrictEqual( 1, x.Index )
+            Assert.StrictEqual( 0, x.Value )
         | _ ->
             Assert.Fail __LINE__
 
@@ -1348,19 +1348,19 @@ type DebugMedia_Test () =
         })
 
         let r2 = GetAllTraps dm
-        Assert.True(( r2.Length = 1 ))
+        Assert.StrictEqual( 1, r2.Length )
 
         match r2.[0].Event with
         | MediaCtrlRes.U_Write( x ) ->
-            Assert.True(( x.StartLBA = 1UL ))
-            Assert.True(( x.EndLBA = 1UL ))
+            Assert.StrictEqual( 1UL, x.StartLBA )
+            Assert.StrictEqual( 1UL, x.EndLBA )
         | _ ->
             Assert.Fail __LINE__
 
         match r2.[0].Action with
         | MediaCtrlRes.U_Count( x ) ->
-            Assert.True(( x.Index = 1 ))
-            Assert.True(( x.Value = 0 ))
+            Assert.StrictEqual( 1, x.Index )
+            Assert.StrictEqual( 0, x.Value )
         | _ ->
             Assert.Fail __LINE__
 
@@ -1384,13 +1384,13 @@ type DebugMedia_Test () =
             )
         match r1 with
         | MediaCtrlRes.U_AddTrapResult( y ) ->
-            Assert.False(( y.Result ))
-            Assert.True(( y.ErrorMessage.StartsWith "Invalid value" ))
+            Assert.False y.Result
+            Assert.StartsWith( "Invalid value", y.ErrorMessage )
         | _ ->
             Assert.Fail __LINE__
 
         let r2 = GetAllTraps dm
-        Assert.True(( r2.Length = 0 ))
+        Assert.Empty r2
 
     [<Fact>]
     member _.MediaControl_AddTrap_008() =
@@ -1406,7 +1406,7 @@ type DebugMedia_Test () =
         })
 
         let r2 = GetAllTraps dm
-        Assert.True(( r2.Length = 1 ))
+        Assert.StrictEqual( 1, r2.Length )
 
         match r2.[0].Event with
         | MediaCtrlRes.U_Format() ->
@@ -1416,12 +1416,12 @@ type DebugMedia_Test () =
 
         match r2.[0].Action with
         | MediaCtrlRes.U_Count( x ) ->
-            Assert.True(( x.Index = 1 ))
-            Assert.True(( x.Value = 0 ))
+            Assert.StrictEqual( 1, x.Index )
+            Assert.StrictEqual( 0, x.Value )
         | _ ->
             Assert.Fail __LINE__
 
-        Assert.True(( 0 = GetCounterValue 1 dm ))
+        Assert.StrictEqual( 0, GetCounterValue 1 dm )
 
     [<Fact>]
     member _.MediaControl_AddTrap_009() =
@@ -1437,7 +1437,7 @@ type DebugMedia_Test () =
         })
 
         let r2 = GetAllTraps dm
-        Assert.True(( r2.Length = 1 ))
+        Assert.StrictEqual( 1, r2.Length )
 
         match r2.[0].Event with
         | MediaCtrlRes.U_Format() ->
@@ -1447,11 +1447,11 @@ type DebugMedia_Test () =
 
         match r2.[0].Action with
         | MediaCtrlRes.U_ACA( x ) ->
-            Assert.True(( x = "aaa" ))
+            Assert.StrictEqual( "aaa", x )
         | _ ->
             Assert.Fail __LINE__
 
-        Assert.True(( -1 = GetCounterValue 1 dm ))
+        Assert.StrictEqual( -1, GetCounterValue 1 dm )
 
     [<Fact>]
     member _.MediaControl_ClearTraps_001() =
@@ -1462,18 +1462,18 @@ type DebugMedia_Test () =
         let dm = new DebugMedia( stat_stub, defaultConf, k1, lun_me.fromPrim 1UL, 1u ) :> IMedia
 
         let r1 = GetAllTraps dm
-        Assert.True(( r1.Length = 0 ))
+        Assert.Empty r1
 
         let r2 = SendMediaCtrl dm ( MediaCtrlReq.U_ClearTraps() )
         match r2 with
         | MediaCtrlRes.U_ClearTrapsResult( y ) ->
-            Assert.True(( y.Result ))
-            Assert.True(( y.ErrorMessage = "" ))
+            Assert.True y.Result
+            Assert.StrictEqual( "", y.ErrorMessage )
         | _ ->
             Assert.Fail __LINE__
 
         let r2 = GetAllTraps dm
-        Assert.True(( r2.Length = 0 ))
+        Assert.Empty r2
 
     [<Fact>]
     member _.MediaControl_ClearTraps_002() =
@@ -1486,21 +1486,21 @@ type DebugMedia_Test () =
         AddCounterAction 1 ( MediaCtrlReq.U_Format() ) dm
 
         let r1 = GetAllTraps dm
-        Assert.True(( r1.Length = 1 ))
+        Assert.StrictEqual( 1, r1.Length )
 
-        Assert.True(( 0 = GetCounterValue 1 dm ))
+        Assert.StrictEqual( 0, GetCounterValue 1 dm )
 
         let r2 = SendMediaCtrl dm ( MediaCtrlReq.U_ClearTraps() )
         match r2 with
         | MediaCtrlRes.U_ClearTrapsResult( y ) ->
-            Assert.True(( y.Result ))
-            Assert.True(( y.ErrorMessage = "" ))
+            Assert.True y.Result
+            Assert.StrictEqual( "", y.ErrorMessage )
         | _ ->
             Assert.Fail __LINE__
 
         let r2 = GetAllTraps dm
-        Assert.True(( r2.Length = 0 ))
-        Assert.True(( -1 = GetCounterValue 1 dm ))
+        Assert.Empty r2
+        Assert.StrictEqual( -1, GetCounterValue 1 dm )
 
     [<Fact>]
     member _.MediaControl_ClearTraps_003() =
@@ -1514,18 +1514,18 @@ type DebugMedia_Test () =
             AddCounterAction 1 ( MediaCtrlReq.U_Format() ) dm
 
         let r1 = GetAllTraps dm
-        Assert.True(( r1.Length = Constants.DEBUG_MEDIA_MAX_TRAP_COUNT ))
+        Assert.StrictEqual( Constants.DEBUG_MEDIA_MAX_TRAP_COUNT, r1.Length )
 
         let r2 = SendMediaCtrl dm ( MediaCtrlReq.U_ClearTraps() )
         match r2 with
         | MediaCtrlRes.U_ClearTrapsResult( y ) ->
-            Assert.True(( y.Result ))
-            Assert.True(( y.ErrorMessage = "" ))
+            Assert.True y.Result
+            Assert.StrictEqual( "", y.ErrorMessage )
         | _ ->
             Assert.Fail __LINE__
 
         let r3 = GetAllTraps dm
-        Assert.True(( r3.Length = 0 ))
+        Assert.Empty r3
 
     [<Fact>]
     member _.MediaControl_GetCounterValue_001() =
@@ -1536,12 +1536,12 @@ type DebugMedia_Test () =
         let dm = new DebugMedia( stat_stub, defaultConf, k1, lun_me.fromPrim 1UL, 1u ) :> IMedia
 
         let r1 = GetAllTraps dm
-        Assert.True(( r1.Length = 0 ))
+        Assert.Empty r1
 
         let r2 = SendMediaCtrl dm ( MediaCtrlReq.U_GetCounterValue( 99 ) )
         match r2 with
         | MediaCtrlRes.U_CounterValue( y ) ->
-            Assert.True(( y = -1 ))
+            Assert.StrictEqual( -1, y )
         | _ ->
             Assert.Fail __LINE__
 
@@ -1556,12 +1556,12 @@ type DebugMedia_Test () =
         AddCounterAction 98 ( MediaCtrlReq.U_TestUnitReady() ) dm
 
         let r1 = GetAllTraps dm
-        Assert.True(( r1.Length = 1 ))
+        Assert.StrictEqual( 1, r1.Length )
 
         let r2 = SendMediaCtrl dm ( MediaCtrlReq.U_GetCounterValue( 99 ) )
         match r2 with
         | MediaCtrlRes.U_CounterValue( y ) ->
-            Assert.True(( y = -1 ))
+            Assert.StrictEqual( -1, y )
         | _ ->
             Assert.Fail __LINE__
 
@@ -1576,12 +1576,12 @@ type DebugMedia_Test () =
         AddCounterAction 88 ( MediaCtrlReq.U_TestUnitReady() ) dm
 
         let r1 = GetAllTraps dm
-        Assert.True(( r1.Length = 1 ))
+        Assert.StrictEqual( 1, r1.Length )
 
         let r2 = SendMediaCtrl dm ( MediaCtrlReq.U_GetCounterValue( 88 ) )
         match r2 with
         | MediaCtrlRes.U_CounterValue( y ) ->
-            Assert.True(( y = 0 ))
+            Assert.StrictEqual( 0, y )
         | _ ->
             Assert.Fail __LINE__
 
@@ -1603,14 +1603,14 @@ type DebugMedia_Test () =
         })
 
         let r2 = GetAllTraps dm
-        Assert.True(( r2.Length = 1 ))
+        Assert.StrictEqual( 1, r2.Length )
 
         try
             dm.Format ( itt_me.fromPrim 99u ) defaultCommandSource
             |> Functions.RunTaskSynchronously
         with
         | :? SCSIACAException as x ->
-            Assert.True(( x.Message = "abc" ))
+            Assert.StrictEqual( "abc", x.Message )
         | _ ->
             Assert.Fail __LINE__
 
@@ -1632,7 +1632,7 @@ type DebugMedia_Test () =
         })
 
         let r2 = GetAllTraps dm
-        Assert.True(( r2.Length = 1 ))
+        Assert.StrictEqual( 1, r2.Length )
 
         try
             dm.Format ( itt_me.fromPrim 99u ) defaultCommandSource
@@ -1641,7 +1641,7 @@ type DebugMedia_Test () =
         | :? SCSIACAException as x ->
             Assert.Fail __LINE__
         | _ as x ->
-            Assert.True(( x.Message = "abc" ))
+            Assert.StrictEqual( "abc", x.Message )
 
     [<Fact>]
     member _.MediaControl_GetTaskWaitStatus_001() =
@@ -1652,7 +1652,7 @@ type DebugMedia_Test () =
         let dm = new DebugMedia( stat_stub, defaultConf, k1, lun_me.fromPrim 1UL, 1u ) :> IMedia
 
         let resp = GetTaskWaitStatus dm
-        Assert.True(( resp.Length = 0 ))
+        Assert.Empty resp
 
     [<Fact>]
     member _.MediaControl_GetTaskWaitStatus_002() =
@@ -1676,13 +1676,13 @@ type DebugMedia_Test () =
         )
         match resp2 with
         | MediaCtrlRes.U_ResumeResult( y ) ->
-            Assert.False(( y.Result ))
-            Assert.True(( y.ErrorMessage = "Specified task with TSIH does not exist." ))
+            Assert.False y.Result
+            Assert.StrictEqual( "Specified task with TSIH does not exist.", y.ErrorMessage )
         | _ ->
             Assert.Fail __LINE__
 
         let resp3 = GetTaskWaitStatus dm
-        Assert.True(( resp3.Length = 0 ))
+        Assert.Empty resp3
 
     [<Fact>]
     member _.MediaControl_GetTaskWaitStatus_003() =
@@ -1706,10 +1706,10 @@ type DebugMedia_Test () =
                 while ( GetTaskWaitStatus dm ).Length <= 0 do
                     do! Task.Delay 10
                 let resp3 = GetTaskWaitStatus dm
-                Assert.True(( resp3.Length = 1 ))
-                Assert.True(( resp3.[0].TSIH = tsih_me.fromPrim 0us ))
-                Assert.True(( resp3.[0].ITT = itt_me.fromPrim 1u ))
-                Assert.True(( resp3.[0].Description = "Format" ))
+                Assert.StrictEqual( 1, resp3.Length )
+                Assert.StrictEqual( tsih_me.fromPrim 0us, resp3.[0].TSIH )
+                Assert.StrictEqual( itt_me.fromPrim 1u, resp3.[0].ITT )
+                Assert.StrictEqual( "Format", resp3.[0].Description )
 
                 let resp2 = SendMediaCtrl dm (
                     MediaCtrlReq.U_Resume({
@@ -1719,8 +1719,8 @@ type DebugMedia_Test () =
                 )
                 match resp2 with
                 | MediaCtrlRes.U_ResumeResult( y ) ->
-                    Assert.False(( y.Result ))
-                    Assert.True(( y.ErrorMessage = "Specified task with TSIH does not exist." ))
+                    Assert.False y.Result
+                    Assert.StrictEqual( "Specified task with TSIH does not exist.", y.ErrorMessage )
                 | _ ->
                     Assert.Fail __LINE__
 
@@ -1732,8 +1732,8 @@ type DebugMedia_Test () =
                 )
                 match resp3 with
                 | MediaCtrlRes.U_ResumeResult( y ) ->
-                    Assert.True(( y.Result ))
-                    Assert.True(( y.ErrorMessage = "" ))
+                    Assert.True y.Result
+                    Assert.StrictEqual( "", y.ErrorMessage )
                 | _ ->
                     Assert.Fail __LINE__
             };
@@ -1764,10 +1764,10 @@ type DebugMedia_Test () =
                 while ( GetTaskWaitStatus dm ).Length <= 0 do
                     do! Task.Delay 10
                 let resp3 = GetTaskWaitStatus dm
-                Assert.True(( resp3.Length = 1 ))
-                Assert.True(( resp3.[0].TSIH = tsih_me.fromPrim 0us ))
-                Assert.True(( resp3.[0].ITT = itt_me.fromPrim 1u ))
-                Assert.True(( resp3.[0].Description = "Format" ))
+                Assert.StrictEqual( 1, resp3.Length )
+                Assert.StrictEqual( tsih_me.fromPrim 0us, resp3.[0].TSIH )
+                Assert.StrictEqual( itt_me.fromPrim 1u, resp3.[0].ITT )
+                Assert.StrictEqual( "Format", resp3.[0].Description )
 
                 let resp2 = SendMediaCtrl dm (
                     MediaCtrlReq.U_Resume({
@@ -1777,8 +1777,8 @@ type DebugMedia_Test () =
                 )
                 match resp2 with
                 | MediaCtrlRes.U_ResumeResult( y ) ->
-                    Assert.False(( y.Result ))
-                    Assert.True(( y.ErrorMessage = "Specified task with ITT does not exist." ))
+                    Assert.False y.Result
+                    Assert.StrictEqual( "Specified task with ITT does not exist.", y.ErrorMessage )
                 | _ ->
                     Assert.Fail __LINE__
 
@@ -1790,8 +1790,8 @@ type DebugMedia_Test () =
                 )
                 match resp3 with
                 | MediaCtrlRes.U_ResumeResult( y ) ->
-                    Assert.True(( y.Result ))
-                    Assert.True(( y.ErrorMessage = "" ))
+                    Assert.True y.Result
+                    Assert.StrictEqual( "", y.ErrorMessage )
                 | _ ->
                     Assert.Fail __LINE__
 
@@ -1820,16 +1820,16 @@ type DebugMedia_Test () =
                 do! dm.Format ( itt_me.fromPrim 1u ) defaultCommandSource
 
                 let resp5 = GetTaskWaitStatus dm
-                Assert.True(( resp5.Length = 0 ))
+                Assert.Empty resp5
             };
             fun () -> task {
                 while ( GetTaskWaitStatus dm ).Length <= 0 do
                     do! Task.Delay 10
                 let resp3 = GetTaskWaitStatus dm
-                Assert.True(( resp3.Length = 1 ))
-                Assert.True(( resp3.[0].TSIH = tsih_me.fromPrim 0us ))
-                Assert.True(( resp3.[0].ITT = itt_me.fromPrim 1u ))
-                Assert.True(( resp3.[0].Description = "Format" ))
+                Assert.StrictEqual( 1, resp3.Length )
+                Assert.StrictEqual( tsih_me.fromPrim 0us, resp3.[0].TSIH )
+                Assert.StrictEqual( itt_me.fromPrim 1u, resp3.[0].ITT )
+                Assert.StrictEqual( "Format", resp3.[0].Description )
 
                 let resp2 = SendMediaCtrl dm (
                     MediaCtrlReq.U_Resume({
@@ -1839,8 +1839,8 @@ type DebugMedia_Test () =
                 )
                 match resp2 with
                 | MediaCtrlRes.U_ResumeResult( y ) ->
-                    Assert.True(( y.Result ))
-                    Assert.True(( y.ErrorMessage = "" ))
+                    Assert.True y.Result
+                    Assert.StrictEqual( "", y.ErrorMessage )
                 | _ ->
                     Assert.Fail __LINE__
 
@@ -1848,7 +1848,7 @@ type DebugMedia_Test () =
                     do! Task.Delay 10
 
                 let resp4 = GetTaskWaitStatus dm
-                Assert.True(( resp4.Length = 0 ))
+                Assert.Empty resp4
             };
         |]
         |> Functions.RunTaskInPallalel
@@ -1878,18 +1878,18 @@ type DebugMedia_Test () =
                 while ( GetTaskWaitStatus dm ).Length < Constants.DEBUG_MEDIA_MAX_TASK_WAIT_STATUS do
                     do! Task.Delay 10
                 let resp3 = GetTaskWaitStatus dm
-                Assert.True(( resp3.Length = Constants.DEBUG_MEDIA_MAX_TASK_WAIT_STATUS ))
+                Assert.StrictEqual( Constants.DEBUG_MEDIA_MAX_TASK_WAIT_STATUS, resp3.Length )
 
                 let resp4 = SendMediaCtrl dm ( MediaCtrlReq.U_ClearTraps() )
                 match resp4 with
                 | MediaCtrlRes.U_ClearTrapsResult( y ) ->
-                    Assert.True(( y.Result ))
-                    Assert.True(( y.ErrorMessage = "" ))
+                    Assert.True y.Result
+                    Assert.StrictEqual( "", y.ErrorMessage )
                 | _ ->
                     Assert.Fail __LINE__
 
                 let resp5 = GetTaskWaitStatus dm
-                Assert.True(( resp5.Length = Constants.DEBUG_MEDIA_MAX_TASK_WAIT_STATUS ))
+                Assert.StrictEqual( Constants.DEBUG_MEDIA_MAX_TASK_WAIT_STATUS, resp5.Length )
 
                 for i = 1 to Constants.DEBUG_MEDIA_MAX_TASK_WAIT_STATUS do
                     let resp2 = SendMediaCtrl dm (
@@ -1900,8 +1900,8 @@ type DebugMedia_Test () =
                     )
                     match resp2 with
                     | MediaCtrlRes.U_ResumeResult( y ) ->
-                        Assert.True(( y.Result ))
-                        Assert.True(( y.ErrorMessage = "" ))
+                        Assert.True y.Result
+                        Assert.StrictEqual( "", y.ErrorMessage )
                     | _ ->
                         Assert.Fail __LINE__
 
@@ -1909,7 +1909,7 @@ type DebugMedia_Test () =
                     do! Task.Delay 10
 
                 let resp4 = GetTaskWaitStatus dm
-                Assert.True(( resp4.Length = 0 ))
+                Assert.Empty resp4
             };
         |]
         |> Functions.RunTaskInPallalel

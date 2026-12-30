@@ -494,7 +494,7 @@ type IMedia =
     /// <returns>
     ///   Logical block count.
     /// </returns>
-    abstract ReadCapacity : initiatorTaskTag:ITT_T -> source:CommandSourceInfo -> uint64
+    abstract ReadCapacity : initiatorTaskTag:ITT_T -> source:CommandSourceInfo -> BLKCNT64_T
 
     // ------------------------------------------------------------------------
     /// <summary>

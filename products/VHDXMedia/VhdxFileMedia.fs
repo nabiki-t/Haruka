@@ -173,13 +173,13 @@ type VhdxFileMedia
 
         // ------------------------------------------------------------------------
         // Implementation of ReadCapacity method
-        override _.ReadCapacity( initiatorTaskTag : ITT_T ) ( source : CommandSourceInfo ) : uint64 =
+        override _.ReadCapacity( initiatorTaskTag : ITT_T ) ( source : CommandSourceInfo ) : BLKCNT64_T =
             if HLogger.IsVerbose then
                 HLogger.Trace( LogID.V_INTERFACE_CALLED, fun g ->
                     let loginfo = struct( m_ObjID, ValueSome source, ValueSome initiatorTaskTag, ValueSome m_LUN )
                     g.Gen1( loginfo, "VHDXFileMedia.ReadCapacity." )
                 )
-            Functions.CalcBlockCount64 m_VirtualDiskSize m_BlockSize |> uint64
+            Functions.CalcBlockCount64 m_VirtualDiskSize m_BlockSize
 
         // ------------------------------------------------------------------------
         // Implementation of Read method

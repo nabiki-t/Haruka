@@ -1534,14 +1534,14 @@ type ScsiTask
         let cdb = m_CDB :?> ReadCapacityCDB
 
         let wBlockCount = m_Media.ReadCapacity m_ITT m_Source
-        let blockCount = wBlockCount - 1UL
+        let blockCount = wBlockCount - ( blkcnt_me.ofUInt64 1UL )
         let blockSize = m_Media.BlockSize |> Blocksize.toUInt32
 
         let result =
             if cdb.OperationCode = 0x25uy then
                 //  READ CAPACITY(10)
                 let r = PooledBuffer.Rent 8
-                if blockCount < 0xFFFFFFFFUL then
+                if blockCount < blkcnt_me.ofUInt64 0xFFFFFFFFUL then
                     ByteFunc.WriteU32BE r.Array 0u ( uint32 blockCount )
                 else
                     ByteFunc.WriteU32BE r.Array 0u 0xFFFFFFFFu
@@ -1551,7 +1551,7 @@ type ScsiTask
             else
                 //  READ CAPACITY(16)
                 let r = PooledBuffer.Rent 32
-                ByteFunc.WriteU64BE r.Array 0u blockCount
+                ByteFunc.WriteU64BE r.Array 0u ( uint64 blockCount )
                 ByteFunc.WriteU32BE r.Array 8u blockSize
                 r.Array.[12] <- 0x00uy; // RTO_EN, PROT_EN
                 for i = 13 to 31 do

@@ -141,20 +141,20 @@ type MemBufferMedia
         override _.TestUnitReady( initiatorTaskTag : ITT_T ) ( source : CommandSourceInfo ) : ASCCd voption =
             if HLogger.IsVerbose then
                 HLogger.Trace( LogID.V_INTERFACE_CALLED, fun g ->
-                    let loginfo = struct( m_ObjID, ValueNone, ValueNone, ValueSome( m_LUN ) )
+                    let loginfo = struct( m_ObjID, ValueSome source, ValueSome initiatorTaskTag, ValueSome m_LUN )
                     g.Gen1( loginfo, "MemBufferMedia.TestUnitReady." )
                 )
             ValueNone    // Always returns true
 
         // ------------------------------------------------------------------------
         // Implementation of ReadCapacity method
-        override _.ReadCapacity( initiatorTaskTag : ITT_T ) ( source : CommandSourceInfo ) : uint64 =
+        override _.ReadCapacity( initiatorTaskTag : ITT_T ) ( source : CommandSourceInfo ) : BLKCNT64_T =
             if HLogger.IsVerbose then
                 HLogger.Trace( LogID.V_INTERFACE_CALLED, fun g ->
-                    let loginfo = struct( m_ObjID, ValueNone, ValueNone, ValueSome( m_LUN ) )
+                    let loginfo = struct( m_ObjID, ValueSome source, ValueSome initiatorTaskTag, ValueSome m_LUN )
                     g.Gen1( loginfo, "MemBufferMedia.ReadCapacity." )
                 )
-            m_BlockCount
+            m_BlockCount |> blkcnt_me.ofUInt64
 
         // ------------------------------------------------------------------------
         // Implementation of Read method
