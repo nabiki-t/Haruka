@@ -160,13 +160,16 @@ type VhdxFileMedia
 
         // ------------------------------------------------------------------------
         // Implementation of TestUnitReady method
-        override _.TestUnitReady( initiatorTaskTag : ITT_T ) ( source : CommandSourceInfo ) : ASCCd voption =
+        override this.TestUnitReady( initiatorTaskTag : ITT_T ) ( source : CommandSourceInfo ) : ASCCd voption =
             if HLogger.IsVerbose then
                 HLogger.Trace( LogID.V_INTERFACE_CALLED, fun g ->
                     let loginfo = struct( m_ObjID, ValueSome source, ValueSome initiatorTaskTag, ValueSome( m_LUN ) )
                     g.Gen1( loginfo, "VHDXFileMedia.TestUnitReady." )
                 )
-            ValueNone    // Always returns true
+            if this.IsOpened() then
+                ValueNone
+            else
+                ValueSome( ASCCd.MEDIUM_NOT_PRESENT )
 
         // ------------------------------------------------------------------------
         // Implementation of ReadCapacity method
@@ -407,19 +410,23 @@ type VhdxFileMedia
                     do! m_Lock.Release()
                     HLogger.Trace( LogID.E_UNEXPECTED_ERROR, fun g -> g.Gen2( loginfo, x.GetType().ToString(), x.Message ) )
                     return reraise()
-                    
             }
 
         // ------------------------------------------------------------------------
         // Implementation of Format method
-        override _.Format( initiatorTaskTag : ITT_T ) ( source : CommandSourceInfo ) : Task<unit> =
+        override this.Format( initiatorTaskTag : ITT_T ) ( source : CommandSourceInfo ) : Task<unit> =
+            let loginfo = struct( m_ObjID, ValueSome( source ), ValueSome( initiatorTaskTag ), ValueSome( m_LUN ) )
             if HLogger.IsVerbose then
                 HLogger.Trace( LogID.V_INTERFACE_CALLED, fun g ->
-                    let loginfo = struct( m_ObjID, ValueSome( source ), ValueSome( initiatorTaskTag ), ValueSome( m_LUN ) )
                     g.Gen1( loginfo, "VHDXFileMedia.Format." )
                 )
-            // Nothig to do
-            Task.FromResult ()
+            if this.IsOpened() then
+                // Nothig to do
+                Task.FromResult ()
+            else
+                let errmsg = sprintf "File is already closed. Filename=%s" m_Config.FileName
+                HLogger.ACAException( loginfo, SenseKeyCd.MEDIUM_ERROR, ASCCd.WRITE_ERROR, errmsg )
+                raise <| SCSIACAException ( source, true, SenseKeyCd.MEDIUM_ERROR, ASCCd.MEDIUM_NOT_PRESENT, errmsg )
 
         // ------------------------------------------------------------------------
         // Notify logical unit reset.
@@ -534,12 +541,18 @@ type VhdxFileMedia
             ( multiplicity : uint32 ) : Task<VhdxFileMedia> =
         task {
             let loginfo = struct( smObjID, ValueNone, ValueNone, ValueSome( LUN ) )
+            HLogger.Trace( LogID.I_TRY_OPEN_FILE, fun g -> g.Gen1( loginfo, config.FileName ) )
+
+            // Open specified file.
+            let fa =
+                try
+                    FileAccessor( config.FileName, multiplicity, config.WriteProtect )
+                with
+                | _ as x ->
+                    HLogger.Trace( LogID.E_FILE_OPEN_ERROR, fun g -> g.Gen3( loginfo, config.FileName, x.GetType() |> _.ToString(), x.Message ) )
+                    reraise()
+
             try
-                HLogger.Trace( LogID.I_TRY_OPEN_FILE, fun g -> g.Gen1( loginfo, config.FileName ) )
-
-                // Open specified file.
-                let fa = FileAccessor( config.FileName, multiplicity, config.WriteProtect )
-
                 // Load all of VHDX files.
                 let! all = VhdxReader.ReadAllStructures fa
                 let lastidx = all.Length - 1
@@ -570,8 +583,9 @@ type VhdxFileMedia
                 let timer = HTimer<unit>( Constants.VHDX_LOG_FLUSH_CHECK_INTERVAL )
                 return new VhdxFileMedia( statusMaster, config, killer, LUN, multiplicity, allfa, allvs, lm, timer, Constants.VHDX_LOG_FLUSH_IDLE_TIMEOUT )
             with
-            | :? VhdxMediaException as x ->
-                HLogger.Trace( LogID.E_FILE_OPEN_ERROR, fun g -> g.Gen3( loginfo, config.FileName, "VhdxMediaException", x.Message ) )
+            | _ as x ->
+                fa.Close()
+                HLogger.Trace( LogID.E_FILE_OPEN_ERROR, fun g -> g.Gen3( loginfo, config.FileName, x.GetType() |> _.ToString(), x.Message ) )
                 return reraise()
         }
 

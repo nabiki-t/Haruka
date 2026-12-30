@@ -35,6 +35,15 @@ open Haruka.Test
 
 type VhdxFileMedia_Test () =
 
+    let defaultCommandSource : CommandSourceInfo = {
+        I_TNexus = ITNexus( "initiator", isid_me.fromPrim 0UL, "target", tpgt_me.fromPrim 0us );
+        CID = cid_me.fromPrim 0us;
+        ConCounter = concnt_me.fromPrim 0;
+        TSIH = tsih_me.fromPrim 0us;
+        ProtocolService = CProtocolService_Stub();
+        SessionKiller = new HKiller();
+    }
+
     static member private CreateConfig ( fileName : string ) ( writeProtect : bool ) : TargetGroupConf.T_VHDXFile =
         {
             IdentNumber = mediaidx_me.fromPrim 0x23u;
@@ -60,6 +69,23 @@ type VhdxFileMedia_Test () =
                 Assert.StartsWith( "The VHDX file is too small", ex.Message )
             finally
                 GlbFunc.DeleteFile fname
+        }
+
+    [<Fact>]
+    member _.CreateInstance_Fail_002 () =
+        task {
+            let fname = Path.GetTempFileName()
+            File.Delete fname
+
+            let config = VhdxFileMedia_Test.CreateConfig fname false
+            let status = CStatus_Stub() :> IStatus
+            let killer = HKiller() :> IKiller
+            let! _ =
+                Assert.ThrowsAsync<FileNotFoundException>( fun _ -> task {
+                    let! _ = VhdxFileMedia.CreateInstance status ( objidx_me.NewID() ) config killer lun_me.zero 1u
+                    ()
+                })
+            ()
         }
 
     [<Theory>]
@@ -200,6 +226,10 @@ type VhdxFileMedia_Test () =
             // test
             ( media :> IMedia ).Terminate()
             Assert.False( media.IsOpened() )
+
+            // Run again
+            ( media :> IMedia ).Terminate()
+            Assert.False( media.IsOpened() )
         } )
 
     [<Fact>]
@@ -246,3 +276,127 @@ type VhdxFileMedia_Test () =
             Assert.False( media.IsOpened() )
         } )
 
+    [<Fact>]
+    member _.Initialize_001 () =
+        VhdxTestFunc.CreateDynamicVHDXFileAndTest ( fun fa -> task {
+            let config = VhdxFileMedia_Test.CreateConfig fa.FileName false
+            let status = CStatus_Stub() :> IStatus
+            let killer = HKiller() :> IKiller
+            let! media = VhdxFileMedia.CreateInstance status ( objidx_me.NewID() ) config killer lun_me.zero 1u
+            try
+                Assert.True( media.IsOpened() )
+                ( media :> IMedia ).Initialize()    // nothing to do
+                Assert.True( media.IsOpened() )
+                ( media :> IMedia ).Terminate()
+                Assert.False( media.IsOpened() )
+                ( media :> IMedia ).Initialize()    // nothing to do
+                Assert.False( media.IsOpened() )
+            finally
+                ( media :> IMedia ).Terminate()
+        } )
+
+    [<Fact>]
+    member _.Closing_001 () =
+        VhdxTestFunc.CreateDynamicVHDXFileAndTest ( fun fa -> task {
+            // open
+            let config = VhdxFileMedia_Test.CreateConfig fa.FileName false
+            let status = CStatus_Stub() :> IStatus
+            let killer = HKiller() :> IKiller
+            let! media = VhdxFileMedia.CreateInstance status ( objidx_me.NewID() ) config killer lun_me.zero 1u
+            Assert.True( media.IsOpened() )
+
+            // Same as the Terminate method
+            ( media :> IMedia ).Closing()
+            Assert.False( media.IsOpened() )
+        } )
+
+    [<Fact>]
+    member _.TestUnitReady_001 () =
+        VhdxTestFunc.CreateDynamicVHDXFileAndTest ( fun fa -> task {
+            let config = VhdxFileMedia_Test.CreateConfig fa.FileName false
+            let status = CStatus_Stub() :> IStatus
+            let killer = HKiller() :> IKiller
+            let! media = VhdxFileMedia.CreateInstance status ( objidx_me.NewID() ) config killer lun_me.zero 1u
+            try
+                Assert.True( media.IsOpened() )
+                let r1 = ( media :> IMedia ).TestUnitReady ( itt_me.fromPrim 0u ) defaultCommandSource
+                Assert.StrictEqual( ValueNone, r1 )
+                Assert.True( media.IsOpened() )
+
+                ( media :> IMedia ).Closing()
+                Assert.False( media.IsOpened() )
+                let r2 = ( media :> IMedia ).TestUnitReady ( itt_me.fromPrim 0u ) defaultCommandSource
+                Assert.StrictEqual( ASCCd.MEDIUM_NOT_PRESENT, r2.Value )
+            finally
+                ( media :> IMedia ).Closing()
+        } )
+
+    [<Fact>]
+    member _.ReadCapacity_001 () =
+        VhdxTestFunc.CreateDynamicVHDXFileAndTest ( fun fa -> task {
+            let config = VhdxFileMedia_Test.CreateConfig fa.FileName false
+            let status = CStatus_Stub() :> IStatus
+            let killer = HKiller() :> IKiller
+            let! media = VhdxFileMedia.CreateInstance status ( objidx_me.NewID() ) config killer lun_me.zero 1u
+            try
+                Assert.True( media.IsOpened() )
+                let r = ( media :> IMedia ).ReadCapacity ( itt_me.fromPrim 0u ) defaultCommandSource
+                Assert.StrictEqual( 0x4000000UL / 512UL, r )
+            finally
+                ( media :> IMedia ).Closing()
+        } )
+
+    [<Fact>]
+    member _.Format_001 () =
+        VhdxTestFunc.CreateDynamicVHDXFileAndTest ( fun fa -> task {
+            let config = VhdxFileMedia_Test.CreateConfig fa.FileName false
+            let status = CStatus_Stub() :> IStatus
+            let killer = HKiller() :> IKiller
+            let! media = VhdxFileMedia.CreateInstance status ( objidx_me.NewID() ) config killer lun_me.zero 1u
+            try
+                Assert.True( media.IsOpened() )
+                do! ( media :> IMedia ).Format( itt_me.fromPrim 0u ) defaultCommandSource    // nothing to do
+                Assert.True( media.IsOpened() )
+
+                ( media :> IMedia ).Terminate()
+                Assert.False( media.IsOpened() )
+                let! ex =
+                    Assert.ThrowsAsync<SCSIACAException>( fun _ ->
+                        ( media :> IMedia ).Format( itt_me.fromPrim 0u ) defaultCommandSource
+                    )
+                Assert.StartsWith( "File is already closed", ex.Message )
+                Assert.False( media.IsOpened() )
+            finally
+                ( media :> IMedia ).Terminate()
+        } )
+
+    [<Fact>]
+    member _.NotifyLUReset_001 () =
+        VhdxTestFunc.CreateDynamicVHDXFileAndTest ( fun fa -> task {
+            let config = VhdxFileMedia_Test.CreateConfig fa.FileName false
+            let status = CStatus_Stub() :> IStatus
+            let killer = HKiller() :> IKiller
+            let! media = VhdxFileMedia.CreateInstance status ( objidx_me.NewID() ) config killer lun_me.zero 1u
+            try
+                Assert.True( media.IsOpened() )
+                ( media :> IMedia ).NotifyLUReset ValueNone ValueNone
+                Assert.False( media.IsOpened() )
+
+                ( media :> IMedia ).NotifyLUReset ValueNone ValueNone
+                Assert.False( media.IsOpened() )
+
+            finally
+                ( media :> IMedia ).Terminate()
+        } )
+
+    [<Fact>]
+    member _.GetSubMedia_001 () =
+        let status = CStatus_Stub() :> IStatus
+        let config = VhdxFileMedia_Test.CreateConfig "" false
+        let killer = HKiller() :> IKiller
+        let fa = FileAccessor( "a.txt", 1u, true, ( fun _ _ _ _ -> new Stream_Stub( p_get_Length = fun _ -> 0x400000L ) ), ( fun _ -> true ) )
+        let str = VhdxTestFunc.GenStructures 0x100000u 0x100000u 0x100000UL Blocksize.BS_512 false
+        let lm = VhdxLogManager( lun_me.zero, fa, str.ImmHeader, str.LoadedVarHeader )
+        let m = VhdxFileMedia( status, config, killer, lun_me.zero, 1u, [| fa |], [| str |], lm, HManualTimer(), 1L )
+        let r = ( m :> IMedia ).GetSubMedia()
+        Assert.Empty r
