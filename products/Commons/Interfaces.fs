@@ -618,7 +618,7 @@ type IMedia =
     /// <summary>
     ///   Blocks count property.
     /// </summary>
-    abstract BlockCount : uint64
+    abstract BlockCount : BLKCNT64_T
 
     // ------------------------------------------------------------------------
     /// <summary>

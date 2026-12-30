@@ -158,7 +158,7 @@ type DummyMedia_Test () =
     member _.BlockCount_001() =
         let k1 = new HKiller() :> IKiller
         let m = new DummyMedia( k1, lun_me.fromPrim 1UL ) :> IMedia
-        Assert.StrictEqual( 0UL, m.BlockCount )
+        Assert.StrictEqual( blkcnt_me.ofUInt64 0UL, m.BlockCount )
 
     [<Fact>]
     member _.WriteProtect_001() =

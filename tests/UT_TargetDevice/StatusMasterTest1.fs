@@ -1385,7 +1385,7 @@ type StatusMaster_Test1 () =
         } )
 
         let me = sm.CreateMedia  mconf ( lun_me.fromPrim 1UL ) 1u killer 
-        Assert.StrictEqual( 1UL, me.BlockCount )
+        Assert.StrictEqual( blkcnt_me.ofUInt64 1UL, me.BlockCount )
         Assert.StartsWith( "Plain File Media", me.DescriptString )
 
         killer.NoticeTerminate()
@@ -1413,7 +1413,7 @@ type StatusMaster_Test1 () =
             BlockSize = Blocksize.BS_512;
         })
         let me = sm.CreateMedia  mconf ( lun_me.fromPrim 1UL ) 1u killer 
-        Assert.StrictEqual( 128UL, me.BlockCount )
+        Assert.StrictEqual( blkcnt_me.ofUInt64 128UL, me.BlockCount )
         Assert.StartsWith( "Memory buffer Media", me.DescriptString )
 
         killer.NoticeTerminate()
@@ -1438,7 +1438,7 @@ type StatusMaster_Test1 () =
             MediaName = "";
         })
         let me = sm.CreateMedia  mconf ( lun_me.fromPrim 1UL ) 1u killer 
-        Assert.StrictEqual( 0UL, me.BlockCount )
+        Assert.StrictEqual( blkcnt_me.ofUInt64 0UL, me.BlockCount )
         Assert.StartsWith( "Dummy media", me.DescriptString )
 
         killer.NoticeTerminate()
@@ -1467,7 +1467,7 @@ type StatusMaster_Test1 () =
             })
         })
         let me = sm.CreateMedia  mconf ( lun_me.fromPrim 1UL ) 1u killer 
-        Assert.StrictEqual( 0UL, me.BlockCount )
+        Assert.StrictEqual( blkcnt_me.ofUInt64 0UL, me.BlockCount )
         Assert.StartsWith( "Debug Media", me.DescriptString )
 
         killer.NoticeTerminate()
@@ -1502,7 +1502,7 @@ type StatusMaster_Test1 () =
         } )
 
         let me = sm.CreateMedia  mconf ( lun_me.fromPrim 1UL ) 1u killer 
-        Assert.StrictEqual( 131072UL, me.BlockCount )
+        Assert.StrictEqual( blkcnt_me.ofUInt64 131072UL, me.BlockCount )
         Assert.StartsWith( "VHDX File Media", me.DescriptString )
 
         killer.NoticeTerminate()

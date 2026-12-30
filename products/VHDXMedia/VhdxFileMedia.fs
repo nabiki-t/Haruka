@@ -453,7 +453,7 @@ type VhdxFileMedia
         // ------------------------------------------------------------------------
         // Get block count
         override _.BlockCount =
-            Functions.CalcBlockCount64 m_VirtualDiskSize m_BlockSize |> uint64
+            Functions.CalcBlockCount64 m_VirtualDiskSize m_BlockSize
 
         // ------------------------------------------------------------------------
         // Get block size

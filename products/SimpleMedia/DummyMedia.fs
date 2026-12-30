@@ -155,7 +155,7 @@ type DummyMedia
 
         // ------------------------------------------------------------------------
         // Get block count
-        override _.BlockCount = 0UL
+        override _.BlockCount = blkcnt_me.zero64
 
         // ------------------------------------------------------------------------
         // Get block size

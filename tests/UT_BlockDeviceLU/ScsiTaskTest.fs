@@ -95,7 +95,7 @@ type ScsiTask_Test () =
     let createDefScsiTaskWithPRManager ( cmd : SCSICommandPDU ) ( cdb : ICDB ) ( data : SCSIDataOutPDU list ) ( acaNoncompliant : bool ) ( prFName : string ) =
         let media = new CMedia_Stub(
             p_GetBlockSize = ( fun () -> Blocksize.BS_4096 ),
-            p_GetBlockCount = ( fun () -> 512UL )
+            p_GetBlockCount = ( fun () -> blkcnt_me.ofUInt64 512UL )
         )
         let targetConf : TargetGroupConf.T_Target = {
             IdentNumber = tnodeidx_me.fromPrim 10us;
@@ -988,7 +988,7 @@ type ScsiTask_Test () =
         )
 
         let media_stub = ( sense_task :?> ScsiTask ).Media :?> CMedia_Stub
-        media_stub.p_GetBlockCount <- ( fun () -> 0xAABBUL )
+        media_stub.p_GetBlockCount <- ( fun () -> blkcnt_me.ofUInt64 0xAABBUL )
         media_stub.p_GetWriteProtect <- ( fun () -> false )
 
         RunTask sense_task
@@ -1042,7 +1042,7 @@ type ScsiTask_Test () =
         )
 
         let media_stub = ( sense_task :?> ScsiTask ).Media :?> CMedia_Stub
-        media_stub.p_GetBlockCount <- ( fun () -> 0x8899AABBCCDDEEFFUL )
+        media_stub.p_GetBlockCount <- ( fun () -> blkcnt_me.ofUInt64 0x8899AABBCCDDEEFFUL )
         media_stub.p_GetWriteProtect <- ( fun () -> false )
 
         RunTask sense_task
@@ -1072,7 +1072,7 @@ type ScsiTask_Test () =
             cnt1 <- cnt1 + 1
         )
         let media_stub = ( sense_task :?> ScsiTask ).Media :?> CMedia_Stub
-        media_stub.p_GetBlockCount <- ( fun () -> 0xAABBUL )
+        media_stub.p_GetBlockCount <- ( fun () -> blkcnt_me.ofUInt64 0xAABBUL )
         media_stub.p_GetWriteProtect <- ( fun () -> false )
 
         sense_task.NotifyTerminate false
@@ -1120,7 +1120,7 @@ type ScsiTask_Test () =
         )
 
         let media_stub = ( sense_task :?> ScsiTask ).Media :?> CMedia_Stub
-        media_stub.p_GetBlockCount <- ( fun () -> 0xAABBUL )
+        media_stub.p_GetBlockCount <- ( fun () -> blkcnt_me.ofUInt64 0xAABBUL )
         media_stub.p_GetWriteProtect <- ( fun () -> false )
 
         RunTask sense_task
@@ -2386,7 +2386,7 @@ type ScsiTask_Test () =
             Assert.Fail __LINE__
         )
         mediaStub.p_GetBlockCount <- ( fun () ->
-            0x0000000000000005UL
+            blkcnt_me.ofUInt64 0x0000000000000005UL
         )
         ilu.p_NotifyTerminateTaskWithException <- ( fun argTask argEx ->
             cnt1 <- cnt1 + 1
@@ -2421,7 +2421,7 @@ type ScsiTask_Test () =
             Assert.StrictEqual( ScsiCmdStatCd.CONDITION_MET, stat )
         )
         mediaStub.p_GetBlockCount <- ( fun () ->
-            0x0000000000000008UL
+            blkcnt_me.ofUInt64 0x0000000000000008UL
         )
         ilu.p_NotifyTerminateTask <- ( fun argTask ->
             cnt1 <- cnt1 + 1
@@ -2444,7 +2444,7 @@ type ScsiTask_Test () =
         }
         let dbtask, ilu = createDefScsiTask defaultSCSICommandPDU cdb [] false
         let mediaStub = ( dbtask :?> ScsiTask ).Media :?> CMedia_Stub
-        mediaStub.p_GetBlockCount <- ( fun () -> 8UL )
+        mediaStub.p_GetBlockCount <- ( fun () -> blkcnt_me.ofUInt64 8UL )
         ilu.p_NotifyTerminateTaskWithException <- ( fun argTask argEx ->
             cnt1 <- cnt1 + 1
             match argEx with
@@ -2477,7 +2477,7 @@ type ScsiTask_Test () =
             cnt2 <- cnt2 + 1
             Assert.StrictEqual( ScsiCmdStatCd.CONDITION_MET, stat )
         )
-        mediaStub.p_GetBlockCount <- ( fun () -> 5UL )
+        mediaStub.p_GetBlockCount <- ( fun () -> blkcnt_me.ofUInt64 5UL )
         ilu.p_NotifyTerminateTask <- ( fun argTask ->
             cnt1 <- cnt1 + 1
         )
@@ -2499,7 +2499,7 @@ type ScsiTask_Test () =
         }
         let stask, ilu = createDefScsiTask defaultSCSICommandPDU cdb [] false
         let mediaStub = ( stask :?> ScsiTask ).Media :?> CMedia_Stub
-        mediaStub.p_GetBlockCount <- ( fun () -> 5UL )
+        mediaStub.p_GetBlockCount <- ( fun () -> blkcnt_me.ofUInt64 5UL )
         ilu.p_NotifyTerminateTaskWithException <- ( fun argTask argEx ->
             cnt1 <- cnt1 + 1
             match argEx with
@@ -2527,7 +2527,7 @@ type ScsiTask_Test () =
         let stask, ilu = createDefScsiTask defaultSCSICommandPDU cdb [] false
         let psStub = stask.Source.ProtocolService :?> CProtocolService_Stub
         let mediaStub = ( stask :?> ScsiTask ).Media :?> CMedia_Stub
-        mediaStub.p_GetBlockCount <- ( fun () -> 5UL )
+        mediaStub.p_GetBlockCount <- ( fun () -> blkcnt_me.ofUInt64 5UL )
         ilu.p_NotifyTerminateTaskWithException <- ( fun argTask argEx ->
             cnt1 <- cnt1 + 1
             match argEx with
@@ -2562,7 +2562,7 @@ type ScsiTask_Test () =
         let psStub = stask.Source.ProtocolService :?> CProtocolService_Stub
         let mediaStub = ( stask :?> ScsiTask ).Media :?> CMedia_Stub
         let blockSize = ( mediaStub :> IMedia ).BlockSize |> Blocksize.toUInt64
-        mediaStub.p_GetBlockCount <- ( fun () -> 0xFFFFUL )
+        mediaStub.p_GetBlockCount <- ( fun () -> blkcnt_me.ofUInt64 0xFFFFUL )
         psStub.p_SendSCSIResponse <- ( fun _ _ _ recvdl resp stat _ indata alloclen _ ->
             cnt2 <- cnt2 + 1
             Assert.StrictEqual( 30u, recvdl )
@@ -2610,7 +2610,7 @@ type ScsiTask_Test () =
         let mediaStub = ( stask :?> ScsiTask ).Media :?> CMedia_Stub
         let blockSize = ( mediaStub :> IMedia ).BlockSize |> Blocksize.toUInt64
         let wDataLen = blockSize * 3UL
-        mediaStub.p_GetBlockCount <- ( fun () -> 0xFFFFUL )
+        mediaStub.p_GetBlockCount <- ( fun () -> blkcnt_me.ofUInt64 0xFFFFUL )
         psStub.p_SendSCSIResponse <- ( fun _ _ _ _ _ _ _ _ _ _ ->
             cnt2 <- cnt2 + 1
         )
@@ -2652,7 +2652,7 @@ type ScsiTask_Test () =
         let mediaStub = ( stask :?> ScsiTask ).Media :?> CMedia_Stub
         let blockSize = ( mediaStub :> IMedia ).BlockSize |> Blocksize.toUInt64
         let wDataLen = blockSize * 3UL
-        mediaStub.p_GetBlockCount <- ( fun () -> 0xFFFFUL )
+        mediaStub.p_GetBlockCount <- ( fun () -> blkcnt_me.ofUInt64 0xFFFFUL )
         psStub.p_SendSCSIResponse <- ( fun _ _ _ _ _ _ _ _ _ _ ->
             cnt2 <- cnt2 + 1
             let source =  {
@@ -3169,7 +3169,7 @@ type ScsiTask_Test () =
         psStub.p_SendSCSIResponse <- ( fun _ _ _ _ _ _ _ _ _ _ ->
             Assert.Fail __LINE__
         )
-        mediaStub.p_GetBlockCount <- ( fun () -> mbc )
+        mediaStub.p_GetBlockCount <- ( fun () -> blkcnt_me.ofUInt64 mbc )
         ilu.p_NotifyTerminateTaskWithException <- ( fun argTask argEx ->
             cnt1 <- cnt1 + 1
             match argEx with
@@ -3211,7 +3211,7 @@ type ScsiTask_Test () =
             Assert.StrictEqual( ScsiCmdStatCd.GOOD, stat )
             cnt2 <- cnt2 + 1
         )
-        mediaStub.p_GetBlockCount <- ( fun () -> mbc )
+        mediaStub.p_GetBlockCount <- ( fun () -> blkcnt_me.ofUInt64 mbc )
         ilu.p_NotifyTerminateTask <- ( fun argTask ->
             cnt1 <- cnt1 + 1
         )

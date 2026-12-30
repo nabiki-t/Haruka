@@ -94,7 +94,7 @@ type ScsiTaskForDummyDeviceTest_Test () =
 
     let createDefScsiTaskWithPRManager ( cmd : SCSICommandPDU ) ( cdb : ICDB ) ( data : SCSIDataOutPDU list ) ( acaNoncompliant : bool ) ( prFName : string ) =
         let media = new CMedia_Stub(
-            p_GetBlockCount = ( fun () -> 0UL )
+            p_GetBlockCount = ( fun () -> blkcnt_me.ofUInt64 0UL )
         )
         let stat = new CStatus_Stub(
             p_GetDeviceName = ( fun _ -> "targetdevice001" ),
@@ -237,16 +237,16 @@ type ScsiTaskForDummyDeviceTest_Test () =
             Assert.True(( argTask = t ))
             match argEx with
             | :? SCSIACAException as x ->
-                Assert.True(( x.Status = ScsiCmdStatCd.CHECK_CONDITION ))
-                Assert.True(( x.SenseKey = SenseKeyCd.ILLEGAL_REQUEST ))
-                Assert.True(( x.ASC = ASCCd.INVALID_COMMAND_OPERATION_CODE ))
+                Assert.StrictEqual( ScsiCmdStatCd.CHECK_CONDITION, x.Status )
+                Assert.StrictEqual( SenseKeyCd.ILLEGAL_REQUEST, x.SenseKey )
+                Assert.StrictEqual( ASCCd.INVALID_COMMAND_OPERATION_CODE, x.ASC )
             | _ ->
                 Assert.Fail __LINE__
         )
 
         RunTask t
 
-        Assert.True(( cnt = 1 ))
+        Assert.StrictEqual( 1, cnt )
 
     [<Fact>]
     member _.Inquiry_001() =
@@ -264,9 +264,9 @@ type ScsiTaskForDummyDeviceTest_Test () =
         let t, ilu = createDefScsiTaskForDummyDevice scsiCommand s [ scsiDataOut ] false
         let psStub = t.Source.ProtocolService :?> CProtocolService_Stub
         psStub.p_SendSCSIResponse <- ( fun _ _ _ recvdl resp stat _ indata alloclen _ ->
-            Assert.True(( recvdl = 30u ))
-            Assert.True(( resp = iScsiSvcRespCd.COMMAND_COMPLETE ))
-            Assert.True(( stat = ScsiCmdStatCd.GOOD ))
+            Assert.StrictEqual( 30u, recvdl )
+            Assert.StrictEqual( iScsiSvcRespCd.COMMAND_COMPLETE, resp )
+            Assert.StrictEqual( ScsiCmdStatCd.GOOD, stat )
             let v = [|
                 0x0Cuy;   // PERIPHERAL QUALIFIER(0b) PERIPHERAL DEVICE TYPE(0C)
                 0x80uy;   // PAGE CODE(0x80)
@@ -278,7 +278,7 @@ type ScsiTaskForDummyDeviceTest_Test () =
                 0x20uy;   // PRODUCT SERIAL NUMBER
             |]
             Assert.True(( PooledBuffer.ValueEqualsWithArray indata v ))
-            Assert.True(( alloclen = 0xFFFFu ))
+            Assert.StrictEqual( 0xFFFFu, alloclen )
             cnt <- cnt + 1
         )
         ilu.p_NotifyTerminateTask <- ( fun argTask ->
@@ -287,8 +287,8 @@ type ScsiTaskForDummyDeviceTest_Test () =
 
         RunTask t
 
-        Assert.True(( cnt = 1 ))
-        Assert.True(( cnt1 = 1 ))
+        Assert.StrictEqual( 1, cnt )
+        Assert.StrictEqual( 1, cnt1 )
 
     [<Fact>]
     member _.Inquiry_002() =
@@ -304,8 +304,8 @@ type ScsiTaskForDummyDeviceTest_Test () =
         let t, ilu = createDefScsiTaskForDummyDevice defaultSCSICommandPDU s [ defaultSCSIDataOutPDU ] false
         let psStub = t.Source.ProtocolService :?> CProtocolService_Stub
         psStub.p_SendSCSIResponse <- ( fun _ _ _ _ resp stat _ indata alloclen _ ->
-            Assert.True(( resp = iScsiSvcRespCd.COMMAND_COMPLETE ))
-            Assert.True(( stat = ScsiCmdStatCd.GOOD ))
+            Assert.StrictEqual( iScsiSvcRespCd.COMMAND_COMPLETE, resp )
+            Assert.StrictEqual( ScsiCmdStatCd.GOOD, stat )
             let v = [|
                 0x0Cuy; // PERIPHERAL QUALIFIER, PERIPHERAL DEVICE TYPE
                 0x83uy; // PAGE CODE
@@ -334,7 +334,7 @@ type ScsiTaskForDummyDeviceTest_Test () =
                 yield! str3;
             |]
             Assert.True(( PooledBuffer.ValueEqualsWithArray indata v ))
-            Assert.True(( alloclen = 0xFFFFu ))
+            Assert.StrictEqual( 0xFFFFu, alloclen )
             cnt <- cnt + 1
         )
         psStub.p_GetSessionParameter <- ( fun () -> defaultSessionParam )
@@ -344,8 +344,8 @@ type ScsiTaskForDummyDeviceTest_Test () =
 
         RunTask t
 
-        Assert.True(( cnt = 1 ))
-        Assert.True(( cnt1 = 1 ))
+        Assert.StrictEqual( 1, cnt )
+        Assert.StrictEqual( 1, cnt1 )
 
     [<Fact>]
     member _.Inquiry_003() =
@@ -361,8 +361,8 @@ type ScsiTaskForDummyDeviceTest_Test () =
         let t, ilu = createDefScsiTaskForDummyDevice defaultSCSICommandPDU s [ defaultSCSIDataOutPDU ] false
         let psStub = t.Source.ProtocolService :?> CProtocolService_Stub
         psStub.p_SendSCSIResponse <- ( fun _ _ _ _ resp stat _ indata alloclen _ ->
-            Assert.True(( resp = iScsiSvcRespCd.COMMAND_COMPLETE ))
-            Assert.True(( stat = ScsiCmdStatCd.GOOD ))
+            Assert.StrictEqual( iScsiSvcRespCd.COMMAND_COMPLETE, resp )
+            Assert.StrictEqual( ScsiCmdStatCd.GOOD, stat )
             let v = [|
                 0x0Cuy; // PERIPHERAL QUALIFIER, PERIPHERAL DEVICE TYPE
                 0x86uy; // PAGE CODE
@@ -380,15 +380,15 @@ type ScsiTaskForDummyDeviceTest_Test () =
                 0x00uy; 0x00uy; 0x00uy; 0x00uy;
             |]
             Assert.True(( PooledBuffer.ValueEqualsWithArray indata v ))
-            Assert.True(( alloclen = 0xEEEEu ))
+            Assert.StrictEqual( 0xEEEEu, alloclen )
             cnt <- cnt + 1
         )
         ilu.p_NotifyTerminateTask <- ( fun _ -> cnt1 <- cnt1 + 1 )
 
         RunTask t
 
-        Assert.True(( cnt = 1 ))
-        Assert.True(( cnt1 = 1 ))
+        Assert.StrictEqual( 1, cnt )
+        Assert.StrictEqual( 1, cnt1 )
 
     [<Fact>]
     member _.Inquiry_004() =
@@ -404,8 +404,8 @@ type ScsiTaskForDummyDeviceTest_Test () =
         let t, ilu = createDefScsiTaskForDummyDevice defaultSCSICommandPDU s [ defaultSCSIDataOutPDU ] false
         let psStub = t.Source.ProtocolService :?> CProtocolService_Stub
         psStub.p_SendSCSIResponse <- ( fun _ _ _ _ resp stat _ indata alloclen _ ->
-            Assert.True(( resp = iScsiSvcRespCd.COMMAND_COMPLETE ))
-            Assert.True(( stat = ScsiCmdStatCd.GOOD ))
+            Assert.StrictEqual( iScsiSvcRespCd.COMMAND_COMPLETE, resp )
+            Assert.StrictEqual( ScsiCmdStatCd.GOOD, stat )
             let v = [|
                 0x0Cuy;   // PERIPHERAL QUALIFIER(0) PERIPHERAL DEVICE TYPE(0)
                 0xB0uy;   // PAGE CODE(0xB0)
@@ -425,15 +425,15 @@ type ScsiTaskForDummyDeviceTest_Test () =
                 0x08uy;
             |]
             Assert.True(( PooledBuffer.ValueEqualsWithArray indata v ))
-            Assert.True(( alloclen = 0xEEEEu ))
+            Assert.StrictEqual( 0xEEEEu, alloclen )
             cnt <- cnt + 1
         )
         ilu.p_NotifyTerminateTask <- ( fun _ -> cnt1 <- cnt1 + 1 )
 
         RunTask t
 
-        Assert.True(( cnt = 1 ))
-        Assert.True(( cnt1 = 1 ))
+        Assert.StrictEqual( 1, cnt )
+        Assert.StrictEqual( 1, cnt1 )
 
     [<Fact>]
     member _.Inquiry_005() =
@@ -449,8 +449,8 @@ type ScsiTaskForDummyDeviceTest_Test () =
         let t, ilu = createDefScsiTaskForDummyDevice defaultSCSICommandPDU s [ defaultSCSIDataOutPDU ] false
         let psStub = t.Source.ProtocolService :?> CProtocolService_Stub
         psStub.p_SendSCSIResponse <- ( fun _ _ _ _ resp stat _ indata alloclen _ ->
-            Assert.True(( resp = iScsiSvcRespCd.COMMAND_COMPLETE ))
-            Assert.True(( stat = ScsiCmdStatCd.GOOD ))
+            Assert.StrictEqual( iScsiSvcRespCd.COMMAND_COMPLETE, resp )
+            Assert.StrictEqual( ScsiCmdStatCd.GOOD, stat )
             let v = [|
                 0x0Cuy;   // PERIPHERAL QUALIFIER(0b) PERIPHERAL DEVICE TYPE(0Ch)
                 0xB1uy;   // PAGE CODE(0xB1)
@@ -477,15 +477,15 @@ type ScsiTaskForDummyDeviceTest_Test () =
                 0x00uy; 0x00uy; 0x00uy;
             |]
             Assert.True(( PooledBuffer.ValueEqualsWithArray indata v ))
-            Assert.True(( alloclen = 0xEEEEu ))
+            Assert.StrictEqual( 0xEEEEu, alloclen )
             cnt <- cnt + 1
         )
         ilu.p_NotifyTerminateTask <- ( fun _ -> cnt1 <- cnt1 + 1 )
 
         RunTask t
 
-        Assert.True(( cnt = 1 ))
-        Assert.True(( cnt1 = 1 ))
+        Assert.StrictEqual( 1, cnt )
+        Assert.StrictEqual( 1, cnt1 )
 
     [<Fact>]
     member _.Inquiry_006() =
@@ -501,8 +501,8 @@ type ScsiTaskForDummyDeviceTest_Test () =
         let t, ilu = createDefScsiTaskForDummyDevice defaultSCSICommandPDU s [ defaultSCSIDataOutPDU ] false
         let psStub = t.Source.ProtocolService :?> CProtocolService_Stub
         psStub.p_SendSCSIResponse <- ( fun _ _ _ _ resp stat _ indata alloclen _ ->
-            Assert.True(( resp = iScsiSvcRespCd.COMMAND_COMPLETE ))
-            Assert.True(( stat = ScsiCmdStatCd.GOOD ))
+            Assert.StrictEqual( iScsiSvcRespCd.COMMAND_COMPLETE, resp )
+            Assert.StrictEqual( ScsiCmdStatCd.GOOD, stat )
             let v = [|
                 0x0Cuy; // PERIPHERAL QUALIFIER, PERIPHERAL DEVICE TYPE
                 0x00uy; // PAGE CODE
@@ -511,15 +511,15 @@ type ScsiTaskForDummyDeviceTest_Test () =
                 0x00uy; 0x80uy; 0x83uy; 0x86uy; 0xB0uy; 0xB1uy;
             |]
             Assert.True(( PooledBuffer.ValueEqualsWithArray indata v ))
-            Assert.True(( alloclen = 0xDDDDu ))
+            Assert.StrictEqual( 0xDDDDu, alloclen )
             cnt <- cnt + 1
         )
         ilu.p_NotifyTerminateTask <- ( fun _ -> cnt1 <- cnt1 + 1 )
 
         RunTask t
 
-        Assert.True(( cnt = 1 ))
-        Assert.True(( cnt1 = 1 ))
+        Assert.StrictEqual( 1, cnt )
+        Assert.StrictEqual( 1, cnt1 )
 
     [<Fact>]
     member _.Inquiry_007() =
@@ -537,16 +537,16 @@ type ScsiTaskForDummyDeviceTest_Test () =
             cnt1 <- cnt1 + 1
             match argEx with
             | :? SCSIACAException as x ->
-                Assert.True(( x.Status = ScsiCmdStatCd.CHECK_CONDITION ))
-                Assert.True(( x.SenseKey = SenseKeyCd.ILLEGAL_REQUEST ))
-                Assert.True(( x.ASC = ASCCd.INVALID_FIELD_IN_CDB ))
+                Assert.StrictEqual( ScsiCmdStatCd.CHECK_CONDITION, x.Status )
+                Assert.StrictEqual( SenseKeyCd.ILLEGAL_REQUEST, x.SenseKey )
+                Assert.StrictEqual( x.ASC, ASCCd.INVALID_FIELD_IN_CDB )
             | _ ->
                 Assert.Fail __LINE__
         )
 
         RunTask t
 
-        Assert.True(( cnt1 = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
 
     [<Fact>]
     member _.Inquiry_008() =
@@ -564,16 +564,16 @@ type ScsiTaskForDummyDeviceTest_Test () =
             cnt1 <- cnt1 + 1
             match argEx with
             | :? SCSIACAException as x ->
-                Assert.True(( x.Status = ScsiCmdStatCd.CHECK_CONDITION ))
-                Assert.True(( x.SenseKey = SenseKeyCd.ILLEGAL_REQUEST ))
-                Assert.True(( x.ASC = ASCCd.INVALID_FIELD_IN_CDB ))
+                Assert.StrictEqual( ScsiCmdStatCd.CHECK_CONDITION, x.Status )
+                Assert.StrictEqual( SenseKeyCd.ILLEGAL_REQUEST, x.SenseKey )
+                Assert.StrictEqual( x.ASC, ASCCd.INVALID_FIELD_IN_CDB )
             | _ ->
                 Assert.Fail __LINE__
         )
 
         RunTask t
 
-        Assert.True(( cnt1 = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
 
     [<Fact>]
     member _.Inquiry_009() =
@@ -589,8 +589,8 @@ type ScsiTaskForDummyDeviceTest_Test () =
         let t, ilu = createDefScsiTaskForDummyDevice defaultSCSICommandPDU s [ defaultSCSIDataOutPDU ] false
         let psStub = t.Source.ProtocolService :?> CProtocolService_Stub
         psStub.p_SendSCSIResponse <- ( fun _ _ _ _ resp stat _ indata alloclen _ ->
-            Assert.True(( resp = iScsiSvcRespCd.COMMAND_COMPLETE ))
-            Assert.True(( stat = ScsiCmdStatCd.GOOD ))
+            Assert.StrictEqual( iScsiSvcRespCd.COMMAND_COMPLETE, resp )
+            Assert.StrictEqual( ScsiCmdStatCd.GOOD, stat )
             let v = [|
                 0x0Cuy; // PERIPHERAL QUALIFIER, PERIPHERAL DEVICE TYPE
                 0x00uy; // RMB
@@ -626,15 +626,15 @@ type ScsiTaskForDummyDeviceTest_Test () =
                 0x00uy; 0x00uy; 0x00uy; 0x00uy; 0x00uy; 0x00uy;
             |]
             Assert.True(( PooledBuffer.ValueEqualsWithArray indata v ))
-            Assert.True(( alloclen = 0xCCCCu ))
+            Assert.StrictEqual( 0xCCCCu, alloclen )
             cnt <- cnt + 1
         )
         ilu.p_NotifyTerminateTask <- ( fun _ -> cnt1 <- cnt1 + 1 )
 
         RunTask t
 
-        Assert.True(( cnt = 1 ))
-        Assert.True(( cnt1 = 1 ))
+        Assert.StrictEqual( 1, cnt )
+        Assert.StrictEqual( 1, cnt1 )
 
     [<Fact>]
     member _.Inquiry_010() =
@@ -656,7 +656,7 @@ type ScsiTaskForDummyDeviceTest_Test () =
 
         RunTask t
 
-        Assert.True(( cnt1 = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
 
     [<Fact>]
     member _.ModeSelect_001() =
@@ -686,17 +686,17 @@ type ScsiTaskForDummyDeviceTest_Test () =
         let select_psStub = select_task.Source.ProtocolService :?> CProtocolService_Stub
         select_psStub.p_SendSCSIResponse <- ( fun _ _ _ recvLen resp stat _ indata alloclen _ ->
             cnt1 <- cnt1 + 1
-            Assert.True(( recvLen = 12u ))
-            Assert.True(( resp = iScsiSvcRespCd.COMMAND_COMPLETE ))
-            Assert.True(( stat = ScsiCmdStatCd.GOOD ))
+            Assert.StrictEqual( 12u, recvLen )
+            Assert.StrictEqual( iScsiSvcRespCd.COMMAND_COMPLETE, resp )
+            Assert.StrictEqual( ScsiCmdStatCd.GOOD, stat )
         )
         ilu.p_NotifyTerminateTask <- ( fun _ ->  cnt2 <- cnt2 + 1 )
 
         let pc_dummy = new PrivateCaller( select_task )
 
         RunTask select_task
-        Assert.True(( cnt1 = 1 ))
-        Assert.True(( cnt2 = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
+        Assert.StrictEqual( 1, cnt2 )
 
     [<Fact>]
     member _.ModeSense_001() =
@@ -717,8 +717,8 @@ type ScsiTaskForDummyDeviceTest_Test () =
         let sense_psStub = sense_task.Source.ProtocolService :?> CProtocolService_Stub
         sense_psStub.p_SendSCSIResponse <- ( fun _ _ _ _ resp stat _ indata alloclen _ ->
             cnt2 <- cnt2 + 1
-            Assert.True(( resp = iScsiSvcRespCd.COMMAND_COMPLETE ))
-            Assert.True(( stat = ScsiCmdStatCd.GOOD ))
+            Assert.StrictEqual( iScsiSvcRespCd.COMMAND_COMPLETE, resp )
+            Assert.StrictEqual( ScsiCmdStatCd.GOOD, stat )
             let v = [|
                 0x17uy; 0x00uy; 0x00uy; 0x08uy; // MODE DATA LENGTH, MEDIUM TYPE, DEVICE-SPECIFIC PARAMETER, BLOCK DESCRIPTOR LENGTH
                 0x00uy; 0x00uy; 0x00uy; 0x00uy; // BLOCK COUNT
@@ -734,7 +734,7 @@ type ScsiTaskForDummyDeviceTest_Test () =
                 0x00uy; 0x00uy;                 // EXTENDED SELF-TEST COMPLETION TIME
             |]
             Assert.True(( PooledBuffer.ValueEqualsWithArray indata v ))
-            Assert.True(( alloclen = 0xFFu ))
+            Assert.StrictEqual( 0xFFu, alloclen )
         )
         ilu.p_NotifyTerminateTask <- ( fun _ -> cnt1 <- cnt1 + 1 )
 
@@ -742,8 +742,8 @@ type ScsiTaskForDummyDeviceTest_Test () =
         media_stub.p_GetWriteProtect <- ( fun () -> false )
 
         RunTask sense_task
-        Assert.True(( cnt1 = 1 ))
-        Assert.True(( cnt2 = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
+        Assert.StrictEqual( 1, cnt2 )
 
     [<Fact>]
     member _.ReportLUNs_001() =
@@ -759,15 +759,15 @@ type ScsiTaskForDummyDeviceTest_Test () =
             cnt1 <- cnt1 + 1
             match argEx with
             | :? SCSIACAException as x ->
-                Assert.True(( x.Status = ScsiCmdStatCd.CHECK_CONDITION ))
-                Assert.True(( x.SenseKey = SenseKeyCd.ILLEGAL_REQUEST ))
-                Assert.True(( x.ASC = ASCCd.INVALID_FIELD_IN_CDB ))
+                Assert.StrictEqual( ScsiCmdStatCd.CHECK_CONDITION, x.Status )
+                Assert.StrictEqual( SenseKeyCd.ILLEGAL_REQUEST, x.SenseKey )
+                Assert.StrictEqual( x.ASC, ASCCd.INVALID_FIELD_IN_CDB )
             | _ ->
                 Assert.Fail __LINE__
         )
 
         RunTask sense_task
-        Assert.True(( cnt1 = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
 
 
     static member m_ReportSupportedOperationCodes_001_data = [|
@@ -883,16 +883,16 @@ type ScsiTaskForDummyDeviceTest_Test () =
         let psStub = stask.Source.ProtocolService :?> CProtocolService_Stub
         psStub.p_SendSCSIResponse <- ( fun _ _ _ _ resp stat _ indata alloclen _ ->
             cnt2 <- cnt2 + 1
-            Assert.True(( resp = iScsiSvcRespCd.COMMAND_COMPLETE ))
-            Assert.True(( stat = ScsiCmdStatCd.GOOD ))
+            Assert.StrictEqual( iScsiSvcRespCd.COMMAND_COMPLETE, resp )
+            Assert.StrictEqual( ScsiCmdStatCd.GOOD, stat )
             Assert.True(( PooledBuffer.ValueEqualsWithArray indata rxpResult ))
-            Assert.True(( alloclen = 0x10u ))
+            Assert.StrictEqual( 0x10u, alloclen )
         )
         ilu.p_NotifyTerminateTask <- ( fun _ -> cnt1 <- cnt1 + 1 )
 
         RunTask stask
-        Assert.True(( cnt1 = 1 ))
-        Assert.True(( cnt2 = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
+        Assert.StrictEqual( 1, cnt2 )
 
     [<Theory>]
     [<InlineData( 0x01uy, 0x5Euy, "REQUESTED OPERATION CODE 0x5E" )>]    // PERSISTENT RESERVE IN
@@ -925,16 +925,16 @@ type ScsiTaskForDummyDeviceTest_Test () =
             cnt1 <- cnt1 + 1
             match argEx with
             | :? SCSIACAException as x ->
-                Assert.True(( x.Status = ScsiCmdStatCd.CHECK_CONDITION ))
-                Assert.True(( x.SenseKey = SenseKeyCd.ILLEGAL_REQUEST ))
-                Assert.True(( x.ASC = ASCCd.INVALID_FIELD_IN_CDB ))
-                Assert.True(( x.Message.StartsWith expResult ))
+                Assert.StrictEqual( ScsiCmdStatCd.CHECK_CONDITION, x.Status )
+                Assert.StrictEqual( SenseKeyCd.ILLEGAL_REQUEST, x.SenseKey )
+                Assert.StrictEqual( x.ASC, ASCCd.INVALID_FIELD_IN_CDB )
+                Assert.StartsWith( expResult, x.Message )
             | _ ->
                 Assert.Fail __LINE__
         )
 
         RunTask sense_task
-        Assert.True(( cnt1 = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
 
     [<Fact>]
     member _.ReportSupportedTaskManagementFunctions_001() =
@@ -950,15 +950,15 @@ type ScsiTaskForDummyDeviceTest_Test () =
             cnt1 <- cnt1 + 1
             match argEx with
             | :? SCSIACAException as x ->
-                Assert.True(( x.Status = ScsiCmdStatCd.CHECK_CONDITION ))
-                Assert.True(( x.SenseKey = SenseKeyCd.ILLEGAL_REQUEST ))
-                Assert.True(( x.ASC = ASCCd.INVALID_FIELD_IN_CDB ))
+                Assert.StrictEqual( ScsiCmdStatCd.CHECK_CONDITION, x.Status )
+                Assert.StrictEqual( SenseKeyCd.ILLEGAL_REQUEST, x.SenseKey )
+                Assert.StrictEqual( x.ASC, ASCCd.INVALID_FIELD_IN_CDB )
             | _ ->
                 Assert.Fail __LINE__
         )
 
         RunTask stask
-        Assert.True(( cnt1 = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
 
     [<Fact>]
     member _.RequestSense_001() =
@@ -985,21 +985,21 @@ type ScsiTaskForDummyDeviceTest_Test () =
                     yield 0uy;
                     yield 0uy;  // ADDITIONAL SENSE LENGTH
                 |]
-            Assert.True(( resp = iScsiSvcRespCd.COMMAND_COMPLETE ))
-            Assert.True(( stat = ScsiCmdStatCd.GOOD ))
+            Assert.StrictEqual( iScsiSvcRespCd.COMMAND_COMPLETE, resp )
+            Assert.StrictEqual( ScsiCmdStatCd.GOOD, stat )
             Assert.True(( PooledBuffer.ValueEqualsWithArray indata v ))
-            Assert.True(( alloclen = 4u ))
+            Assert.StrictEqual( 4u, alloclen )
 
         )
         ilu.p_GetUnitAttention <- ( fun itn ->
-            Assert.True(( itn = stask.Source.I_TNexus ))
+            Assert.StrictEqual( stask.Source.I_TNexus, itn )
             ValueNone
         )
         ilu.p_NotifyTerminateTask <- ( fun _ -> cnt1 <- cnt1 + 1 )
 
         RunTask stask
-        Assert.True(( cnt1 = 1 ))
-        Assert.True(( cnt2 = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
+        Assert.StrictEqual( 1, cnt2 )
 
     [<Fact>]
     member _.TestUnitReady_001() =
@@ -1013,14 +1013,14 @@ type ScsiTaskForDummyDeviceTest_Test () =
             cnt1 <- cnt1 + 1
             match argEx with
             | :? SCSIACAException as x ->
-                Assert.True(( x.Status = ScsiCmdStatCd.CHECK_CONDITION ))
-                Assert.True(( x.SenseKey = SenseKeyCd.NOT_READY ))
-                Assert.True(( x.ASC = ASCCd.MEDIUM_NOT_PRESENT ))
+                Assert.StrictEqual( ScsiCmdStatCd.CHECK_CONDITION, x.Status )
+                Assert.StrictEqual( SenseKeyCd.NOT_READY, x.SenseKey )
+                Assert.StrictEqual( ASCCd.MEDIUM_NOT_PRESENT, x.ASC )
             | _ ->
                 Assert.Fail __LINE__
         )
         RunTask stask
-        Assert.True(( cnt1 = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
 
     [<Fact>]
     member _.SynchronizeCache_001() =
@@ -1042,15 +1042,15 @@ type ScsiTaskForDummyDeviceTest_Test () =
 
         psStub.p_SendSCSIResponse <- ( fun _ _ _ recvdl resp stat _ _ _ _ ->
             cnt2 <- cnt2 + 1
-            Assert.True(( recvdl = 30u ))
-            Assert.True(( resp = iScsiSvcRespCd.COMMAND_COMPLETE ))
-            Assert.True(( stat = ScsiCmdStatCd.GOOD ))
+            Assert.StrictEqual( 30u, recvdl )
+            Assert.StrictEqual( iScsiSvcRespCd.COMMAND_COMPLETE, resp )
+            Assert.StrictEqual( ScsiCmdStatCd.GOOD, stat )
         )
         ilu.p_NotifyTerminateTask <- ( fun _ -> cnt1 <- cnt1 + 1 )
 
         RunTask stask
-        Assert.True(( cnt1 = 1 ))
-        Assert.True(( cnt2 = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
+        Assert.StrictEqual( 1, cnt2 )
 
     [<Fact>]
     member this.PersistentReserveIn_001() =
@@ -1066,8 +1066,8 @@ type ScsiTaskForDummyDeviceTest_Test () =
         let psStub = stask.Source.ProtocolService :?> CProtocolService_Stub
         psStub.p_SendSCSIResponse <- ( fun _ _ _ _ resp stat _ indata alloclen _ ->
             cnt2 <- cnt2 + 1
-            Assert.True(( resp = iScsiSvcRespCd.COMMAND_COMPLETE ))
-            Assert.True(( stat = ScsiCmdStatCd.GOOD ))
+            Assert.StrictEqual( iScsiSvcRespCd.COMMAND_COMPLETE, resp )
+            Assert.StrictEqual( ScsiCmdStatCd.GOOD, stat )
             let v = [|
                 0x00uy; 0x00uy; 0x00uy; 0x00uy; // PRGENERATION
                 0x00uy; 0x00uy; 0x00uy; 0x00uy; // ADDITIONAL LENGTH
@@ -1078,8 +1078,8 @@ type ScsiTaskForDummyDeviceTest_Test () =
         ilu.p_NotifyTerminateTask <- ( fun _ -> cnt1 <- cnt1 + 1 )
 
         RunTask stask
-        Assert.True(( cnt1 = 1 ))
-        Assert.True(( cnt2 = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
+        Assert.StrictEqual( 1, cnt2 )
 
     [<Fact>]
     member this.PersistentReserveOut_001() =
@@ -1118,20 +1118,20 @@ type ScsiTaskForDummyDeviceTest_Test () =
 
         psStub.p_SendSCSIResponse <- ( fun _ _ _ resvLen resp stat _ _ _ _ ->
             cnt2 <- cnt2 + 1
-            Assert.True(( resvLen = 24u ))
-            Assert.True(( resp = iScsiSvcRespCd.COMMAND_COMPLETE ))
-            Assert.True(( stat = ScsiCmdStatCd.GOOD ))
+            Assert.StrictEqual( 24u, resvLen )
+            Assert.StrictEqual( iScsiSvcRespCd.COMMAND_COMPLETE, resp )
+            Assert.StrictEqual( ScsiCmdStatCd.GOOD, stat )
         )
 
         ilu.p_NotifyTerminateTask <- ( fun _ -> cnt1 <- cnt1 + 1 )
         ilu.p_LUN <- ( fun () -> lun_me.zero )
 
         RunTask stask
-        Assert.True(( cnt1 = 1 ))
-        Assert.True(( cnt2 = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
+        Assert.StrictEqual( 1, cnt2 )
 
         let pc2 = new PrivateCaller( prManager )
         let prinfo = ( pc2.GetField( "m_Locker" ) :?> OptimisticLock< PRInfoRec > ).obj
-        Assert.True(( prinfo.m_PRGeneration = 1u ))
-        Assert.True(( prinfo.m_Registrations.Count = 1 ))
+        Assert.StrictEqual( 1u, prinfo.m_PRGeneration )
+        Assert.StrictEqual( 1, prinfo.m_Registrations.Count )
         Assert.True(( prinfo.m_Registrations.ContainsKey stask.Source.I_TNexus ))

@@ -332,7 +332,7 @@ type MemBufferMedia
 
         // ------------------------------------------------------------------------
         // Get block count
-        override _.BlockCount = m_BlockCount
+        override _.BlockCount = m_BlockCount |> blkcnt_me.ofUInt64
 
         // ------------------------------------------------------------------------
         // Get block size

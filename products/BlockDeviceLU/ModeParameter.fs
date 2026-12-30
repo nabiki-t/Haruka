@@ -493,7 +493,7 @@ type ModeParameter
 
         if blockDescriptorLength > 0 then
             let blockCount = ( ByteFunc.ReadU32BEPB v 4u ) &&& 0x00FFFFFFu
-            if uint64 blockCount <> m_BlockCount then
+            if uint64 blockCount <> blkcnt_me.toUInt64 m_BlockCount then
                 let errmsg = "Invalid NUMBER OF BLOCKS value in block descriptor. An attempt was made to change constant value."
                 HLogger.ACAException( loginfo, SenseKeyCd.ILLEGAL_REQUEST, ASCCd.INVALID_FIELD_IN_PARAMETER_LIST, errmsg )
                 raise <| SCSIACAException (
@@ -704,7 +704,7 @@ type ModeParameter
 
         if blockDescriptorLength = 8 then
             let blockCount = uint64 ( ByteFunc.ReadU32BEPB v 8u )
-            if uint64 blockCount <> m_BlockCount then
+            if uint64 blockCount <> blkcnt_me.toUInt64 m_BlockCount then
                 let errmsg = "Invalid NUMBER OF BLOCKS value in block descriptor. An attempt was made to change constant value."
                 HLogger.ACAException( loginfo, SenseKeyCd.ILLEGAL_REQUEST, ASCCd.INVALID_FIELD_IN_PARAMETER_LIST, errmsg )
                 raise <| SCSIACAException (
@@ -725,7 +725,7 @@ type ModeParameter
 
         if blockDescriptorLength = 16 then
             let blockCount = ByteFunc.ReadU64BEPB v 8u
-            if uint64 blockCount <> m_BlockCount then
+            if uint64 blockCount <> blkcnt_me.toUInt64 m_BlockCount then
                 let errmsg = "Invalid NUMBER OF BLOCKS value in block descriptor. An attempt was made to change constant value."
                 HLogger.ACAException( loginfo, SenseKeyCd.ILLEGAL_REQUEST, ASCCd.INVALID_FIELD_IN_PARAMETER_LIST, errmsg )
                 raise <| SCSIACAException (
@@ -903,7 +903,7 @@ type ModeParameter
         match m_DeviceType with
         | BlockDeviceType.BDT_Normal ->
             let bc =
-                let w = m_BlockCount
+                let w = blkcnt_me.toUInt64 m_BlockCount
                 if w > 0xFFFFFFFFUL then
                     0xFFFFFFFFu
                 else
@@ -922,7 +922,7 @@ type ModeParameter
     member private _.GetLongLBAModeParamterBlockDescriptor() : byte[] =
         match m_DeviceType with
         | BlockDeviceType.BDT_Normal ->
-            let bc = m_BlockCount
+            let bc = blkcnt_me.toUInt64 m_BlockCount
             let bl = uint32 m_BlockLength
             [|
                 yield! ByteFunc.U64ToNVBE bc;

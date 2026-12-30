@@ -544,7 +544,7 @@ type public CMedia_Stub() =
     let mutable f_Terminate : ( unit -> unit ) option = None
     let mutable f_NotifyLUReset : ( ITT_T voption -> CommandSourceInfo voption -> unit ) option = None
     let mutable f_MediaControl : ( MediaCtrlReq.T_Request -> Task<MediaCtrlRes.T_Response> ) option = None
-    let mutable f_GetBlockCount : ( unit -> uint64 ) option = None
+    let mutable f_GetBlockCount : ( unit -> BLKCNT64_T ) option = None
     let mutable f_GetBlockSize : ( unit -> Blocksize ) option = None
     let mutable f_GetWriteProtect : ( unit -> bool ) option = None
     let mutable f_GetMediaIndex : ( unit -> MEDIAIDX_T ) option = None
@@ -612,7 +612,7 @@ type public CMedia_Stub() =
             f_NotifyLUReset.Value initiatorTaskTag source
         override _.MediaControl ( request : MediaCtrlReq.T_Request ) : Task<MediaCtrlRes.T_Response> =
             f_MediaControl.Value request
-        override _.BlockCount : uint64 =
+        override _.BlockCount : BLKCNT64_T =
             f_GetBlockCount.Value ()
         override _.BlockSize : Blocksize =
             f_GetBlockSize.Value ()

@@ -48,7 +48,7 @@ type ModeParameter_Test () =
             BlockDeviceType.BDT_Normal,
             new CMedia_Stub(
                 p_GetBlockSize = ( fun _ -> Blocksize.BS_4096 ),
-                p_GetBlockCount = ( fun _ -> 1024UL ),
+                p_GetBlockCount = ( fun _ -> blkcnt_me.ofUInt64 1024UL ),
                 p_GetWriteProtect = ( fun _ -> initWP )
             ),
             lun_me.zero
@@ -58,7 +58,7 @@ type ModeParameter_Test () =
         new ModeParameter(
             BlockDeviceType.BDT_Dummy,
             new CMedia_Stub(
-                p_GetBlockCount = ( fun _ -> 0UL ),
+                p_GetBlockCount = ( fun _ -> blkcnt_me.ofUInt64 0UL ),
                 p_GetWriteProtect = ( fun _ -> initWP )
             ),
             lun_me.zero
@@ -70,105 +70,97 @@ type ModeParameter_Test () =
     [<Fact>]
     member _.Select6_001_1() =
         let mp = ModeParameter_Test.initialMP false
-        try
-            let v = PooledBuffer.RentAndInit 4
-            mp.Select6 v 4 true true cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
-            Assert.StartsWith( "Saving Mode Parameters is not supported", msg )
-            Assert.True(( x.SenseData.ASC = ASCCd.INVALID_FIELD_IN_CDB ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                let v = PooledBuffer.RentAndInit 4
+                mp.Select6 v 4 true true cmdSource ( itt_me.fromPrim 0u )
+            )
+        let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
+        Assert.StartsWith( "Saving Mode Parameters is not supported", msg )
+        Assert.StrictEqual( ASCCd.INVALID_FIELD_IN_CDB, x.SenseData.ASC )
 
     [<Fact>]
     member _.Select6_001_2() =
         let mp = ModeParameter_Test.initialMP false
-        try
-            mp.Select6 PooledBuffer.Empty 0 true false cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
-            Assert.StartsWith( "Invalie parameter list length", msg )
-            Assert.True(( x.SenseData.ASC = ASCCd.PARAMETER_LIST_LENGTH_ERROR ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                mp.Select6 PooledBuffer.Empty 0 true false cmdSource ( itt_me.fromPrim 0u )
+            )
+        let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
+        Assert.StartsWith( "Invalie parameter list length", msg )
+        Assert.StrictEqual( ASCCd.PARAMETER_LIST_LENGTH_ERROR, x.SenseData.ASC )
 
     [<Fact>]
     member _.Select6_002() =
         let mp = ModeParameter_Test.initialMP false
-        try
-            let v = PooledBuffer.RentAndInit 3
-            mp.Select6 v 3 true false cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
-            Assert.StartsWith( "Invalie parameter list length", msg )
-            Assert.True(( x.SenseData.ASC = ASCCd.PARAMETER_LIST_LENGTH_ERROR ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                let v = PooledBuffer.RentAndInit 3
+                mp.Select6 v 3 true false cmdSource ( itt_me.fromPrim 0u )
+            )
+        let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
+        Assert.StartsWith( "Invalie parameter list length", msg )
+        Assert.StrictEqual( ASCCd.PARAMETER_LIST_LENGTH_ERROR, x.SenseData.ASC )
 
     [<Fact>]
     member _.Select6_003() =
         let mp = ModeParameter_Test.initialMP false
-        try
-            let v = PooledBuffer.RentAndInit 4
-            mp.Select6 v 3 true false cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
-            Assert.StartsWith( "Invalie parameter list length", msg )
-            Assert.True(( x.SenseData.ASC = ASCCd.PARAMETER_LIST_LENGTH_ERROR ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                let v = PooledBuffer.RentAndInit 4
+                mp.Select6 v 3 true false cmdSource ( itt_me.fromPrim 0u )
+            )
+        let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
+        Assert.StartsWith( "Invalie parameter list length", msg )
+        Assert.StrictEqual( ASCCd.PARAMETER_LIST_LENGTH_ERROR, x.SenseData.ASC )
 
     [<Fact>]
     member _.Select6_004() =
         let mp = ModeParameter_Test.initialMP false
-        try
-            let v = PooledBuffer.RentAndInit 4
-            mp.Select6 v 5 true false cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
-            Assert.StartsWith( "Invalie parameter list length", msg )
-            Assert.True(( x.SenseData.ASC = ASCCd.PARAMETER_LIST_LENGTH_ERROR ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                let v = PooledBuffer.RentAndInit 4
+                mp.Select6 v 5 true false cmdSource ( itt_me.fromPrim 0u )
+            )
+        let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
+        Assert.StartsWith( "Invalie parameter list length", msg )
+        Assert.StrictEqual( ASCCd.PARAMETER_LIST_LENGTH_ERROR, x.SenseData.ASC )
 
     [<Fact>]
     member _.Select6_005() =
         let mp = ModeParameter_Test.initialMP false
         let v = [| 0uy; 1uy; 0uy; 0uy; |] |> PooledBuffer.Rent
-        try
-            mp.Select6 v v.Count true false cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
-            Assert.StartsWith( "Invalid MEDIUM TYPE value", msg )
-            Assert.True(( x.SenseData.ASC = ASCCd.INVALID_FIELD_IN_PARAMETER_LIST ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                mp.Select6 v v.Count true false cmdSource ( itt_me.fromPrim 0u )
+            )
+        let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
+        Assert.StartsWith( "Invalid MEDIUM TYPE value", msg )
+        Assert.StrictEqual( ASCCd.INVALID_FIELD_IN_PARAMETER_LIST, x.SenseData.ASC )
 
     [<Fact>]
     member _.Select6_006() =
         let mp = ModeParameter_Test.initialMP false
         let v = [| 0uy; 0uy; 0uy; 1uy; |] |> PooledBuffer.Rent
-        try
-            mp.Select6 v v.Count true false cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
-            Assert.StartsWith( "Invalid BLOCK DESCRIPTOR LENGTH value", msg )
-            Assert.True(( x.SenseData.ASC = ASCCd.INVALID_FIELD_IN_PARAMETER_LIST ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                mp.Select6 v v.Count true false cmdSource ( itt_me.fromPrim 0u )
+            )
+        let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
+        Assert.StartsWith( "Invalid BLOCK DESCRIPTOR LENGTH value", msg )
+        Assert.StrictEqual( ASCCd.INVALID_FIELD_IN_PARAMETER_LIST, x.SenseData.ASC )
 
     [<Fact>]
     member _.Select6_007() =
         let mp = ModeParameter_Test.initialMP false
         let v = [| 0uy; 0uy; 0uy; 1uy; 0uy; 0uy; |] |> PooledBuffer.Rent
-        try
-            mp.Select6 v v.Count true false cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
-            Assert.StartsWith( "Invalid BLOCK DESCRIPTOR LENGTH value", msg )
-            Assert.True(( x.SenseData.ASC = ASCCd.INVALID_FIELD_IN_PARAMETER_LIST ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                mp.Select6 v v.Count true false cmdSource ( itt_me.fromPrim 0u )
+            )
+        let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
+        Assert.StartsWith( "Invalid BLOCK DESCRIPTOR LENGTH value", msg )
+        Assert.StrictEqual( ASCCd.INVALID_FIELD_IN_PARAMETER_LIST, x.SenseData.ASC )
 
     [<Fact>]
     member _.Select6_008() =
@@ -180,16 +172,15 @@ type ModeParameter_Test () =
                 0x00uy; 0xAAuy; 0xBBuy; 0xCCuy; // BLOCK LENGTH
             |]
             |> PooledBuffer.Rent
-        Assert.True(( mp.BlockLength = 4096UL ))
-        try
-            mp.Select6 v v.Count true false cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
-            Assert.StartsWith( "Invalid BLOCK LENGTH value", msg )
-            Assert.True(( x.SenseData.ASC = ASCCd.INVALID_FIELD_IN_PARAMETER_LIST ))
-        Assert.True(( mp.BlockLength = 4096UL ))
+        Assert.StrictEqual( 4096UL, mp.BlockLength )
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                mp.Select6 v v.Count true false cmdSource ( itt_me.fromPrim 0u )
+            )
+        let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
+        Assert.StartsWith( "Invalid BLOCK LENGTH value", msg )
+        Assert.StrictEqual( ASCCd.INVALID_FIELD_IN_PARAMETER_LIST, x.SenseData.ASC )
+        Assert.StrictEqual( 4096UL, mp.BlockLength )
 
     [<Fact>]
     member _.Select6_008_1() =
@@ -201,14 +192,13 @@ type ModeParameter_Test () =
                 0x00uy; 0x00uy; 0x10uy; 0x00uy; // BLOCK LENGTH(4096)
             |]
             |> PooledBuffer.Rent
-        try
-            mp.Select6 v v.Count true false cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
-            Assert.StartsWith( "Invalid NUMBER OF BLOCKS value", msg )
-            Assert.True(( x.SenseData.ASC = ASCCd.INVALID_FIELD_IN_PARAMETER_LIST ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                mp.Select6 v v.Count true false cmdSource ( itt_me.fromPrim 0u )
+            )
+        let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
+        Assert.StartsWith( "Invalid NUMBER OF BLOCKS value", msg )
+        Assert.StrictEqual( ASCCd.INVALID_FIELD_IN_PARAMETER_LIST, x.SenseData.ASC )
 
     [<Fact>]
     member _.Select6_009() =
@@ -228,14 +218,13 @@ type ModeParameter_Test () =
                 0uy; 0uy; 0uy; 0uy; 1uy;
             |]
             |> PooledBuffer.Rent
-        try
-            mp.Select6 v v.Count true false cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
-            Assert.StartsWith( "Unsupported page code value", msg )
-            Assert.True(( x.SenseData.ASC = ASCCd.INVALID_FIELD_IN_PARAMETER_LIST ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                mp.Select6 v v.Count true false cmdSource ( itt_me.fromPrim 0u )
+            )
+        let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
+        Assert.StartsWith( "Unsupported page code value", msg )
+        Assert.StrictEqual( ASCCd.INVALID_FIELD_IN_PARAMETER_LIST, x.SenseData.ASC )
 
     [<Fact>]
     member _.Select6_011() =
@@ -352,7 +341,7 @@ type ModeParameter_Test () =
                 0xFFuy; 0xFFuy; 0xFFuy; 0xFFuy; // dummy buffer
             |]
         let v2 = PooledBuffer.Rent( v, v.Length - 4 )
-        Assert.True(( mp.BlockLength = 4096UL ))
+        Assert.StrictEqual( 4096UL, mp.BlockLength )
         mp.Select6 v2 v2.Count true false cmdSource ( itt_me.fromPrim 0u )
 
     [<Fact>]
@@ -368,12 +357,11 @@ type ModeParameter_Test () =
                 0x00uy; 0x00uy; 0x00uy;
             |]
             |> PooledBuffer.Rent
-        try
-            mp.Select6 v 23 true false cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            Assert.True(( x.SenseData.ASC = ASCCd.PARAMETER_LIST_LENGTH_ERROR ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                mp.Select6 v 23 true false cmdSource ( itt_me.fromPrim 0u )
+            )
+        Assert.StrictEqual( ASCCd.PARAMETER_LIST_LENGTH_ERROR, x.SenseData.ASC )
 
     [<Fact>]
     member _.ReadCacheModePageByteData_002() =
@@ -388,12 +376,11 @@ type ModeParameter_Test () =
                 0x00uy; 0x00uy; 0x00uy; 0x00uy; 
             |]
             |> PooledBuffer.Rent
-        try
-            mp.Select6 v 24 true false cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            Assert.True(( x.SenseData.ASC = ASCCd.INVALID_FIELD_IN_PARAMETER_LIST ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                mp.Select6 v 24 true false cmdSource ( itt_me.fromPrim 0u )
+            )
+        Assert.StrictEqual( ASCCd.INVALID_FIELD_IN_PARAMETER_LIST, x.SenseData.ASC )
 
     [<Fact>]
     member _.ReadCacheModePageByteData_003() =
@@ -408,12 +395,11 @@ type ModeParameter_Test () =
                 0x00uy; 0x00uy; 0x00uy; 0x00uy; 
             |]
             |> PooledBuffer.Rent
-        try
-            mp.Select6 v 24 true false cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            Assert.True(( x.SenseData.ASC = ASCCd.INVALID_FIELD_IN_PARAMETER_LIST ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                mp.Select6 v 24 true false cmdSource ( itt_me.fromPrim 0u )
+            )
+        Assert.StrictEqual( ASCCd.INVALID_FIELD_IN_PARAMETER_LIST, x.SenseData.ASC )
 
     [<Fact>]
     member _.ReadCacheModePageByteData_004() =
@@ -444,12 +430,11 @@ type ModeParameter_Test () =
                 0xAAuy; 0xAAuy; 0xAAuy; 0xAAuy; // dummy buffer
             |]
         let v2 = PooledBuffer.Rent( v, v.Length - 4 )
-        try
-            mp.Select6 v2 24 true false cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            Assert.True(( x.SenseData.ASC = ASCCd.INVALID_FIELD_IN_PARAMETER_LIST ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                mp.Select6 v2 24 true false cmdSource ( itt_me.fromPrim 0u )
+            )
+        Assert.StrictEqual( ASCCd.INVALID_FIELD_IN_PARAMETER_LIST, x.SenseData.ASC )
 
     [<Fact>]
     member _.ReadControlModePageByteData_001() =
@@ -462,12 +447,11 @@ type ModeParameter_Test () =
                 0x00uy; 0x00uy; 0x00uy;
             |]
             |> PooledBuffer.Rent
-        try
-            mp.Select6 v 15 true false cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            Assert.True(( x.SenseData.ASC = ASCCd.PARAMETER_LIST_LENGTH_ERROR ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                mp.Select6 v 15 true false cmdSource ( itt_me.fromPrim 0u )
+            )
+        Assert.StrictEqual( ASCCd.PARAMETER_LIST_LENGTH_ERROR, x.SenseData.ASC )
 
     [<Fact>]
     member _.ReadControlModePageByteData_002() =
@@ -480,12 +464,11 @@ type ModeParameter_Test () =
                 0x00uy; 0x00uy; 0x00uy; 0x00uy; 
             |]
             |> PooledBuffer.Rent
-        try
-            mp.Select6 v 16 true false cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            Assert.True(( x.SenseData.ASC = ASCCd.INVALID_FIELD_IN_PARAMETER_LIST ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                mp.Select6 v 16 true false cmdSource ( itt_me.fromPrim 0u )
+            )
+        Assert.StrictEqual( ASCCd.INVALID_FIELD_IN_PARAMETER_LIST, x.SenseData.ASC )
 
     [<Fact>]
     member _.ReadControlModePageByteData_003() =
@@ -498,12 +481,12 @@ type ModeParameter_Test () =
                 0x00uy; 0x00uy; 0x00uy; 0x00uy; 
             |]
             |> PooledBuffer.Rent
-        Assert.True( mp.D_SENSE )
-        Assert.False( mp.SWP )
+        Assert.True mp.D_SENSE
+        Assert.False mp.SWP
         mp.Select6 v 16 true false cmdSource ( itt_me.fromPrim 0u )
 
-        Assert.False( mp.D_SENSE )
-        Assert.True( mp.SWP )
+        Assert.False mp.D_SENSE
+        Assert.True mp.SWP
 
     [<Fact>]
     member _.ReadControlModePageByteData_004() =
@@ -516,17 +499,16 @@ type ModeParameter_Test () =
                 0x00uy; 0x00uy; 0x00uy; 0x00uy; 
             |]
             |> PooledBuffer.Rent
-        Assert.True( mp.D_SENSE )
-        Assert.False( mp.SWP )
-        try
-            mp.Select6 v 16 true false cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            Assert.True(( x.SenseData.ASC = ASCCd.INVALID_FIELD_IN_PARAMETER_LIST ))
+        Assert.True mp.D_SENSE
+        Assert.False mp.SWP
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                mp.Select6 v 16 true false cmdSource ( itt_me.fromPrim 0u )
+            )
+        Assert.StrictEqual( ASCCd.INVALID_FIELD_IN_PARAMETER_LIST, x.SenseData.ASC )
 
-        Assert.True( mp.D_SENSE )
-        Assert.False( mp.SWP )
+        Assert.True mp.D_SENSE
+        Assert.False mp.SWP
 
     [<Fact>]
     member _.ReadControlModePageByteData_005() =
@@ -541,11 +523,11 @@ type ModeParameter_Test () =
             |]
         let v2 =
             PooledBuffer.Rent( v, v.Length - 4 )
-        Assert.True( mp.D_SENSE )
-        Assert.False( mp.SWP )
+        Assert.True mp.D_SENSE
+        Assert.False mp.SWP
         mp.Select6 v2 16 true false cmdSource ( itt_me.fromPrim 0u )
-        Assert.False( mp.D_SENSE )
-        Assert.True( mp.SWP )
+        Assert.False mp.D_SENSE
+        Assert.True mp.SWP
 
     [<Fact>]
     member _.ReadInformationalExceptionsControlModePageByteData_001() =
@@ -558,12 +540,11 @@ type ModeParameter_Test () =
                 0x00uy; 0x00uy; 0x00uy;
             |]
             |> PooledBuffer.Rent
-        try
-            mp.Select6 v 15 true false cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            Assert.True(( x.SenseData.ASC = ASCCd.PARAMETER_LIST_LENGTH_ERROR ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                mp.Select6 v 15 true false cmdSource ( itt_me.fromPrim 0u )
+            )
+        Assert.StrictEqual( ASCCd.PARAMETER_LIST_LENGTH_ERROR, x.SenseData.ASC )
 
     [<Fact>]
     member _.ReadInformationalExceptionsControlModePageByteData_002() =
@@ -576,12 +557,11 @@ type ModeParameter_Test () =
                 0x00uy; 0x00uy; 0x00uy; 0x00uy;
             |]
             |> PooledBuffer.Rent
-        try
-            mp.Select6 v 16 true false cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            Assert.True(( x.SenseData.ASC = ASCCd.INVALID_FIELD_IN_PARAMETER_LIST ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                mp.Select6 v 16 true false cmdSource ( itt_me.fromPrim 0u )
+            )
+        Assert.StrictEqual( ASCCd.INVALID_FIELD_IN_PARAMETER_LIST, x.SenseData.ASC )
 
     [<Fact>]
     member _.ReadInformationalExceptionsControlModePageByteData_003() =
@@ -608,115 +588,106 @@ type ModeParameter_Test () =
                 0xAAuy; 0xAAuy; 0xAAuy; 0xAAuy; // dummy buffer
             |]
         let v2 = PooledBuffer.Rent( v, v.Length - 4 )
-        try
-            mp.Select6 v2 16 true false cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            Assert.True(( x.SenseData.ASC = ASCCd.INVALID_FIELD_IN_PARAMETER_LIST ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                mp.Select6 v2 16 true false cmdSource ( itt_me.fromPrim 0u )
+            )
+        Assert.StrictEqual( ASCCd.INVALID_FIELD_IN_PARAMETER_LIST, x.SenseData.ASC )
 
     [<Fact>]
     member _.Select10_001_1() =
         let mp = ModeParameter_Test.initialMP false
-        try
-            let v = PooledBuffer.RentAndInit 8
-            mp.Select10 v 8 true true cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
-            Assert.StartsWith( "Saving Mode Parameters is not supported", msg )
-            Assert.True(( x.SenseData.ASC = ASCCd.INVALID_FIELD_IN_CDB ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                let v = PooledBuffer.RentAndInit 8
+                mp.Select10 v 8 true true cmdSource ( itt_me.fromPrim 0u )
+            )
+        let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
+        Assert.StartsWith( "Saving Mode Parameters is not supported", msg )
+        Assert.StrictEqual( ASCCd.INVALID_FIELD_IN_CDB, x.SenseData.ASC )
 
     [<Fact>]
     member _.Select10_001_2() =
         let mp = ModeParameter_Test.initialMP false
-        try
-            mp.Select10 PooledBuffer.Empty 0 true false cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
-            Assert.StartsWith( "Invalie parameter list length", msg )
-            Assert.True(( x.SenseData.ASC = ASCCd.PARAMETER_LIST_LENGTH_ERROR ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                mp.Select10 PooledBuffer.Empty 0 true false cmdSource ( itt_me.fromPrim 0u )
+            )
+        let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
+        Assert.StartsWith( "Invalie parameter list length", msg )
+        Assert.StrictEqual( ASCCd.PARAMETER_LIST_LENGTH_ERROR, x.SenseData.ASC )
 
     [<Fact>]
     member _.Select10_002() =
         let mp = ModeParameter_Test.initialMP false
-        try
-            let v = PooledBuffer.RentAndInit 7
-            mp.Select10 v 7 true false cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
-            Assert.StartsWith( "Invalie parameter list length", msg )
-            Assert.True(( x.SenseData.ASC = ASCCd.PARAMETER_LIST_LENGTH_ERROR ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                let v = PooledBuffer.RentAndInit 7
+                mp.Select10 v 7 true false cmdSource ( itt_me.fromPrim 0u )
+            )
+        let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
+        Assert.StartsWith( "Invalie parameter list length", msg )
+        Assert.StrictEqual( ASCCd.PARAMETER_LIST_LENGTH_ERROR, x.SenseData.ASC )
 
     [<Fact>]
     member _.Select10_003() =
         let mp = ModeParameter_Test.initialMP false
-        try
-            let v = PooledBuffer.RentAndInit 8
-            mp.Select10 v 7 true false cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
-            Assert.StartsWith( "Invalie parameter list length", msg )
-            Assert.True(( x.SenseData.ASC = ASCCd.PARAMETER_LIST_LENGTH_ERROR ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                let v = PooledBuffer.RentAndInit 8
+                mp.Select10 v 7 true false cmdSource ( itt_me.fromPrim 0u )
+            )
+        let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
+        Assert.StartsWith( "Invalie parameter list length", msg )
+        Assert.StrictEqual( ASCCd.PARAMETER_LIST_LENGTH_ERROR, x.SenseData.ASC )
 
     [<Fact>]
     member _.Select10_004() =
         let mp = ModeParameter_Test.initialMP false
-        try
-            let v = PooledBuffer.RentAndInit 8
-            mp.Select10 v 9 true false cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
-            Assert.StartsWith( "Invalie parameter list length", msg )
-            Assert.True(( x.SenseData.ASC = ASCCd.PARAMETER_LIST_LENGTH_ERROR ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                let v = PooledBuffer.RentAndInit 8
+                mp.Select10 v 9 true false cmdSource ( itt_me.fromPrim 0u )
+            )
+        let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
+        Assert.StartsWith( "Invalie parameter list length", msg )
+        Assert.StrictEqual( ASCCd.PARAMETER_LIST_LENGTH_ERROR, x.SenseData.ASC )
 
     [<Fact>]
     member _.Select10_005() =
         let mp = ModeParameter_Test.initialMP false
         let v = [| 0uy; 0uy; 1uy; 0uy; 0uy; 0uy; 0uy; 0uy; |] |> PooledBuffer.Rent
-        try
-            mp.Select10 v v.Count true false cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
-            Assert.StartsWith( "Invalid MEDIUM TYPE value", msg )
-            Assert.True(( x.SenseData.ASC = ASCCd.INVALID_FIELD_IN_PARAMETER_LIST ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                mp.Select10 v v.Count true false cmdSource ( itt_me.fromPrim 0u )
+            )
+        let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
+        Assert.StartsWith( "Invalid MEDIUM TYPE value", msg )
+        Assert.StrictEqual( ASCCd.INVALID_FIELD_IN_PARAMETER_LIST, x.SenseData.ASC )
 
     [<Fact>]
     member _.Select10_006() =
         let mp = ModeParameter_Test.initialMP false
         let v = [| 0uy; 0uy; 0uy; 0uy; 0uy; 0uy; 0uy; 1uy; |] |> PooledBuffer.Rent
-        try
-            mp.Select10 v v.Count true false cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
-            Assert.StartsWith( "Invalid BLOCK DESCRIPTOR LENGTH value", msg )
-            Assert.True(( x.SenseData.ASC = ASCCd.INVALID_FIELD_IN_PARAMETER_LIST ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                mp.Select10 v v.Count true false cmdSource ( itt_me.fromPrim 0u )
+            )
+        let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
+        Assert.StartsWith( "Invalid BLOCK DESCRIPTOR LENGTH value", msg )
+        Assert.StrictEqual( ASCCd.INVALID_FIELD_IN_PARAMETER_LIST, x.SenseData.ASC )
 
     [<Fact>]
     member _.Select10_007() =
         let mp = ModeParameter_Test.initialMP false
         let v = [| 0uy; 0uy; 0uy; 0uy; 0uy; 0uy; 0uy; 1uy; 0uy; 0uy; |] |> PooledBuffer.Rent
-        try
-            mp.Select10 v 9 true false cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
-            Assert.StartsWith( "Invalid BLOCK DESCRIPTOR LENGTH value", msg )
-            Assert.True(( x.SenseData.ASC = ASCCd.INVALID_FIELD_IN_PARAMETER_LIST ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                mp.Select10 v 9 true false cmdSource ( itt_me.fromPrim 0u )
+            )
+        let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
+        Assert.StartsWith( "Invalid BLOCK DESCRIPTOR LENGTH value", msg )
+        Assert.StrictEqual( ASCCd.INVALID_FIELD_IN_PARAMETER_LIST, x.SenseData.ASC )
 
     [<Fact>]
     member _.Select10_008() =
@@ -729,14 +700,13 @@ type ModeParameter_Test () =
                 0x00uy; 0xAAuy; 0xBBuy; 0xCCuy; // BLOCK LENGTH
             |]
             |> PooledBuffer.Rent
-        try
-            mp.Select10 v v.Count true false cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
-            Assert.StartsWith( "Invalid BLOCK DESCRIPTOR LENGTH value", msg )
-            Assert.True(( x.SenseData.ASC = ASCCd.INVALID_FIELD_IN_PARAMETER_LIST ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                mp.Select10 v v.Count true false cmdSource ( itt_me.fromPrim 0u )
+            )
+        let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
+        Assert.StartsWith( "Invalid BLOCK DESCRIPTOR LENGTH value", msg )
+        Assert.StrictEqual( ASCCd.INVALID_FIELD_IN_PARAMETER_LIST, x.SenseData.ASC )
 
     [<Fact>]
     member _.Select10_009() =
@@ -751,14 +721,13 @@ type ModeParameter_Test () =
                 0x00uy; 0xAAuy; 0xBBuy; 0xCCuy; // BLOCK LENGTH
             |]
             |> PooledBuffer.Rent
-        try
-            mp.Select10 v v.Count true false cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
-            Assert.StartsWith( "Invalid BLOCK DESCRIPTOR LENGTH value", msg )
-            Assert.True(( x.SenseData.ASC = ASCCd.INVALID_FIELD_IN_PARAMETER_LIST ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                mp.Select10 v v.Count true false cmdSource ( itt_me.fromPrim 0u )
+            )
+        let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
+        Assert.StartsWith( "Invalid BLOCK DESCRIPTOR LENGTH value", msg )
+        Assert.StrictEqual( ASCCd.INVALID_FIELD_IN_PARAMETER_LIST, x.SenseData.ASC )
 
     [<Fact>]
     member _.Select10_010_1() =
@@ -771,14 +740,13 @@ type ModeParameter_Test () =
                 0x00uy; 0x00uy; 0x00uy; 0x00uy; // BLOCK LENGTH
             |]
             |> PooledBuffer.Rent
-        try
-            mp.Select10 v v.Count true false cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
-            Assert.StartsWith( "Invalid NUMBER OF BLOCKS value", msg )
-            Assert.True(( x.SenseData.ASC = ASCCd.INVALID_FIELD_IN_PARAMETER_LIST ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                mp.Select10 v v.Count true false cmdSource ( itt_me.fromPrim 0u )
+            )
+        let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
+        Assert.StartsWith( "Invalid NUMBER OF BLOCKS value", msg )
+        Assert.StrictEqual( ASCCd.INVALID_FIELD_IN_PARAMETER_LIST, x.SenseData.ASC )
 
     [<Fact>]
     member _.Select10_010_2() =
@@ -791,14 +759,13 @@ type ModeParameter_Test () =
                 0x00uy; 0x00uy; 0x22uy; 0x11uy; // BLOCK LENGTH
             |]
             |> PooledBuffer.Rent
-        try
-            mp.Select10 v v.Count true false cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
-            Assert.StartsWith( "Invalid BLOCK LENGTH value", msg )
-            Assert.True(( x.SenseData.ASC = ASCCd.INVALID_FIELD_IN_PARAMETER_LIST ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                mp.Select10 v v.Count true false cmdSource ( itt_me.fromPrim 0u )
+            )
+        let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
+        Assert.StartsWith( "Invalid BLOCK LENGTH value", msg )
+        Assert.StrictEqual( ASCCd.INVALID_FIELD_IN_PARAMETER_LIST, x.SenseData.ASC )
 
     [<Fact>]
     member _.Select10_011_1() =
@@ -813,14 +780,13 @@ type ModeParameter_Test () =
                 0x00uy; 0x00uy; 0x00uy; 0x00uy; // BLOCK LENGTH
             |]
             |> PooledBuffer.Rent
-        try
-            mp.Select10 v v.Count true false cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
-            Assert.StartsWith( "Invalid NUMBER OF BLOCKS value", msg )
-            Assert.True(( x.SenseData.ASC = ASCCd.INVALID_FIELD_IN_PARAMETER_LIST ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                mp.Select10 v v.Count true false cmdSource ( itt_me.fromPrim 0u )
+            )
+        let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
+        Assert.StartsWith( "Invalid NUMBER OF BLOCKS value", msg )
+        Assert.StrictEqual( ASCCd.INVALID_FIELD_IN_PARAMETER_LIST, x.SenseData.ASC )
 
     [<Fact>]
     member _.Select10_011_2() =
@@ -835,14 +801,13 @@ type ModeParameter_Test () =
                 0x11uy; 0x11uy; 0x11uy; 0x11uy; // BLOCK LENGTH
             |]
             |> PooledBuffer.Rent
-        try
-            mp.Select10 v v.Count true false cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
-            Assert.StartsWith( "Invalid BLOCK LENGTH value", msg )
-            Assert.True(( x.SenseData.ASC = ASCCd.INVALID_FIELD_IN_PARAMETER_LIST ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                mp.Select10 v v.Count true false cmdSource ( itt_me.fromPrim 0u )
+            )
+        let msg = x.SenseData.VendorSpecific |> ValueOption.get |> _.VendorSpecific |> Encoding.UTF8.GetString
+        Assert.StartsWith( "Invalid BLOCK LENGTH value", msg )
+        Assert.StrictEqual( ASCCd.INVALID_FIELD_IN_PARAMETER_LIST, x.SenseData.ASC )
 
     [<Fact>]
     member _.Select10_012() =
@@ -865,12 +830,11 @@ type ModeParameter_Test () =
                 0x01uy;
             |]
             |> PooledBuffer.Rent
-        try
-            mp.Select10 v v.Count true false cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            Assert.True(( x.SenseData.ASC = ASCCd.INVALID_FIELD_IN_PARAMETER_LIST ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                mp.Select10 v v.Count true false cmdSource ( itt_me.fromPrim 0u )
+            )
+        Assert.StrictEqual( ASCCd.INVALID_FIELD_IN_PARAMETER_LIST, x.SenseData.ASC )
 
     [<Fact>]
     member _.Select10_014() =
@@ -998,7 +962,7 @@ type ModeParameter_Test () =
                 0xFFuy; 0xFFuy; 0xFFuy; 0xFFuy; // dummy buffer
             |]
         let v2 = PooledBuffer.Rent( v, v.Length - 4 )
-        Assert.True(( mp.BlockLength = 4096UL ))
+        Assert.StrictEqual( 4096UL, mp.BlockLength )
         mp.Select10 v2 v2.Count true false cmdSource ( itt_me.fromPrim 0u )
 
     [<Fact>]
@@ -1588,32 +1552,32 @@ type ModeParameter_Test () =
     [<Fact>]
     member _.Sense6_025() =
         let mp = ModeParameter_Test.initialMP false
-        try
-            let _ = mp.Sense6 true 0xFFuy 0xFFuy 0x02uy cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            Assert.True(( x.SenseData.ASC = ASCCd.INVALID_FIELD_IN_CDB ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                mp.Sense6 true 0xFFuy 0xFFuy 0x02uy cmdSource ( itt_me.fromPrim 0u )
+                |> ignore
+            )
+        Assert.StrictEqual( ASCCd.INVALID_FIELD_IN_CDB, x.SenseData.ASC )
 
     [<Fact>]
     member _.Sense6_026() =
         let mp = ModeParameter_Test.initialMP false
-        try
-            let _ = mp.Sense6 true 0x0Auy 0x11uy 0x02uy cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            Assert.True(( x.SenseData.ASC = ASCCd.INVALID_FIELD_IN_CDB ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                mp.Sense6 true 0x0Auy 0x11uy 0x02uy cmdSource ( itt_me.fromPrim 0u )
+                |> ignore
+            )
+        Assert.StrictEqual( ASCCd.INVALID_FIELD_IN_CDB, x.SenseData.ASC )
 
     [<Fact>]
     member _.Sense6_027() =
         let mp = ModeParameter_Test.initialMP false
-        try
-            let _ = mp.Sense6 true 0x0Auy 0x00uy 0x04uy cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            Assert.True(( x.SenseData.ASC = ASCCd.INVALID_FIELD_IN_CDB ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                mp.Sense6 true 0x0Auy 0x00uy 0x04uy cmdSource ( itt_me.fromPrim 0u )
+                |> ignore
+            )
+        Assert.StrictEqual( ASCCd.INVALID_FIELD_IN_CDB, x.SenseData.ASC )
 
     [<Fact>]
     member _.Sense10_001() =
@@ -2712,37 +2676,37 @@ type ModeParameter_Test () =
     [<Fact>]
     member _.Sense10_041() =
         let mp = ModeParameter_Test.initialMP false
-        try
-            let v1 = mp.Sense10 true true 0xFFuy 0xFFuy 0x02uy cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            Assert.True(( x.SenseData.ASC = ASCCd.INVALID_FIELD_IN_CDB ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                mp.Sense10 true true 0xFFuy 0xFFuy 0x02uy cmdSource ( itt_me.fromPrim 0u )
+                |> ignore
+            )
+        Assert.StrictEqual( ASCCd.INVALID_FIELD_IN_CDB, x.SenseData.ASC )
 
     [<Fact>]
     member _.Sense10_042() =
         let mp = ModeParameter_Test.initialMP false
-        try
-            let v1 = mp.Sense10 true true 0x0Auy 0x11uy 0x02uy cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            Assert.True(( x.SenseData.ASC = ASCCd.INVALID_FIELD_IN_CDB ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                mp.Sense10 true true 0x0Auy 0x11uy 0x02uy cmdSource ( itt_me.fromPrim 0u )
+                |> ignore
+            )
+        Assert.StrictEqual( ASCCd.INVALID_FIELD_IN_CDB, x.SenseData.ASC )
 
     [<Fact>]
     member _.Sense10_043() =
         let mp = ModeParameter_Test.initialMP false
-        try
-            let v1 = mp.Sense10 true true 0x0Auy 0x00uy 0x04uy cmdSource ( itt_me.fromPrim 0u )
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            Assert.True(( x.SenseData.ASC = ASCCd.INVALID_FIELD_IN_CDB ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                mp.Sense10 true true 0x0Auy 0x00uy 0x04uy cmdSource ( itt_me.fromPrim 0u )
+                |> ignore
+            )
+        Assert.StrictEqual( ASCCd.INVALID_FIELD_IN_CDB, x.SenseData.ASC )
 
     [<Fact>]
     member _.Update_6_001() =
         let mp = ModeParameter_Test.initialMP false
-        Assert.True(( mp.BlockLength = 4096UL ))
+        Assert.StrictEqual( 4096UL, mp.BlockLength )
         Assert.True(( mp.D_SENSE ))
         Assert.False(( mp.SWP ))
         let v = [|
@@ -2829,7 +2793,7 @@ type ModeParameter_Test () =
     [<Fact>]
     member _.Update_10_002() =
         let mp = ModeParameter_Test.initialMP false
-        Assert.True(( mp.BlockLength = 4096UL ))
+        Assert.StrictEqual( 4096UL, mp.BlockLength )
         Assert.True(( mp.D_SENSE ))
         Assert.False(( mp.SWP ))
         let v = [|

@@ -45,7 +45,7 @@ type BlockDeviceLU_Test () =
     member private this.createBlockDevice() =
         let media = new CMedia_Stub(
             p_GetBlockSize = ( fun () -> Blocksize.BS_512 ),
-            p_GetBlockCount = ( fun () -> 512UL )
+            p_GetBlockCount = ( fun () -> blkcnt_me.ofUInt64 512UL )
         )
         let sm = new CStatus_Stub(
             p_CreateMedia = ( fun _ _ _ _ -> media )
@@ -142,7 +142,7 @@ type BlockDeviceLU_Test () =
 
         ( lu :> ILU ).AbortTask source ( itt_me.fromPrim 0u ) ( itt_me.fromPrim 0u )
 
-        Assert.True(( cnt = 0 ))
+        Assert.StrictEqual( 0, cnt )
 
 
     [<Fact>]
@@ -154,13 +154,13 @@ type BlockDeviceLU_Test () =
         let br = new Barrier( 2 )
 
         ( source.ProtocolService :?> CProtocolService_Stub ).p_SendOtherResponse <- ( fun source cnd pdu lun ->
-            Assert.True(( pdu.Opcode = OpcodeCd.SCSI_TASK_MGR_RES ))
+            Assert.StrictEqual( OpcodeCd.SCSI_TASK_MGR_RES, pdu.Opcode )
             let tmpdu = pdu :?> TaskManagementFunctionResponsePDU
-            Assert.True(( source = cid_me.fromPrim 0us ))
-            Assert.True(( cnd = concnt_me.fromPrim 0 ))
-            Assert.True(( tmpdu.Response = TaskMgrResCd.FUNCTION_COMPLETE ))
-            Assert.True(( tmpdu.InitiatorTaskTag = itt_me.fromPrim 0u ))
-            Assert.True(( lun = lun_me.zero ))
+            Assert.StrictEqual( cid_me.fromPrim 0us, source )
+            Assert.StrictEqual( concnt_me.fromPrim 0, cnd )
+            Assert.StrictEqual( TaskMgrResCd.FUNCTION_COMPLETE, tmpdu.Response )
+            Assert.StrictEqual( itt_me.fromPrim 0u, tmpdu.InitiatorTaskTag )
+            Assert.StrictEqual( lun_me.zero, lun )
             cnt1 <- cnt1 + 1
             br.SignalAndWait()
         )
@@ -225,18 +225,18 @@ type BlockDeviceLU_Test () =
         ( lu :> ILU ).AbortTask source ( itt_me.fromPrim 0u ) ( itt_me.fromPrim 0u )
 
         Assert.True(( br.SignalAndWait 100000 ))
-        Assert.True(( cnt1 = 1 ))
-        Assert.True(( cnt.[0] = 1 ))
-        Assert.True(( cnt.[1] = 0 ))
-        Assert.True(( cnt.[2] = 1 ))
-        Assert.True(( cnt.[3] = 0 ))
-        Assert.True(( cnt.[4] = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
+        Assert.StrictEqual( 1, cnt.[0] )
+        Assert.StrictEqual( 0, cnt.[1] )
+        Assert.StrictEqual( 1, cnt.[2] )
+        Assert.StrictEqual( 0, cnt.[3] )
+        Assert.StrictEqual( 1, cnt.[4] )
 
         let queue2 = pc.GetField( "m_TaskSet" ) :?> TaskSet
 
         Assert.True(( ( BDTaskStat.getTask queue2.Queue.[0] ) = tasks.[1] ))
         Assert.True(( ( BDTaskStat.getTask queue2.Queue.[1] ) = tasks.[3] ))
-        Assert.True(( queue2.Queue.Length = 2 ))
+        Assert.StrictEqual( 2, queue2.Queue.Length )
 
     [<Fact>]
     member this.AbortTask_004() =
@@ -284,7 +284,7 @@ type BlockDeviceLU_Test () =
         media.p_GetMediaIndex <- ( fun () -> mediaidx_me.zero )
         media.p_GetDescriptString <- ( fun () -> "" )
         sm.p_NotifyLUReset <- ( fun lun lu ->
-            Assert.True(( lun = lun_me.zero ))
+            Assert.StrictEqual( lun_me.zero, lun )
             cnt3 <- cnt3 + 1
             sema3.Release() |> ignore
         )
@@ -292,13 +292,13 @@ type BlockDeviceLU_Test () =
         ( lu :> ILU ).AbortTask source ( itt_me.fromPrim 0u ) ( itt_me.fromPrim 0u )
 
         Assert.True(( sema1.Wait 100000 ))
-        Assert.True(( cnt1 = 2 ))
+        Assert.StrictEqual( 2, cnt1 )
 
         Assert.True(( sema2.Wait 100000 ))
-        Assert.True(( cnt2 = 1 ))
+        Assert.StrictEqual( 1, cnt2 )
 
         Assert.True(( sema3.Wait 100000 ))
-        Assert.True(( cnt3 = 1 ))
+        Assert.StrictEqual( 1, cnt3 )
 
     [<Fact>]
     member this.AbortTask_005() =
@@ -352,7 +352,7 @@ type BlockDeviceLU_Test () =
         media.p_GetMediaIndex <- ( fun () -> mediaidx_me.zero )
         media.p_GetDescriptString <- ( fun () -> "" )
         sm.p_NotifyLUReset <- ( fun lun lu ->
-            Assert.True(( lun = lun_me.zero ))
+            Assert.StrictEqual( lun_me.zero, lun )
             cnt3 <- cnt3 + 1
             sema3.Release() |> ignore
         )
@@ -360,13 +360,13 @@ type BlockDeviceLU_Test () =
         ( lu :> ILU ).AbortTask source ( itt_me.fromPrim 0u ) ( itt_me.fromPrim 0u )
 
         Assert.True(( sema1.Wait 100000 ))
-        Assert.True(( cnt1 = 2 ))
+        Assert.StrictEqual( 2, cnt1 )
 
         Assert.True(( sema2.Wait 100000 ))
-        Assert.True(( cnt2 = 1 ))
+        Assert.StrictEqual( 1, cnt2 )
 
         Assert.True(( sema3.Wait 100000 ))
-        Assert.True(( cnt3 = 1 ))
+        Assert.StrictEqual( 1, cnt3 )
 
     [<Fact>]
     member this.AbortTask_006() =
@@ -379,13 +379,13 @@ type BlockDeviceLU_Test () =
         let sema2 = new SemaphoreSlim( 0 )
 
         ( source.ProtocolService :?> CProtocolService_Stub ).p_SendOtherResponse <- ( fun source cnd pdu lun ->
-            Assert.True(( pdu.Opcode = OpcodeCd.SCSI_TASK_MGR_RES ))
+            Assert.StrictEqual( OpcodeCd.SCSI_TASK_MGR_RES, pdu.Opcode )
             let tmpdu = pdu :?> TaskManagementFunctionResponsePDU
-            Assert.True(( source = cid_me.fromPrim 0us ))
-            Assert.True(( cnd = concnt_me.fromPrim 0 ))
-            Assert.True(( tmpdu.Response = TaskMgrResCd.FUNCTION_COMPLETE ))
-            Assert.True(( tmpdu.InitiatorTaskTag = itt_me.fromPrim 0u ))
-            Assert.True(( lun = lun_me.zero ))
+            Assert.StrictEqual( cid_me.fromPrim 0us, source )
+            Assert.StrictEqual( concnt_me.fromPrim 0, cnd )
+            Assert.StrictEqual( TaskMgrResCd.FUNCTION_COMPLETE, tmpdu.Response )
+            Assert.StrictEqual( itt_me.fromPrim 0u, tmpdu.InitiatorTaskTag )
+            Assert.StrictEqual( lun_me.zero, lun )
             cnt1 <- cnt1 + 1
             sema1.Release() |> ignore
         )
@@ -414,13 +414,13 @@ type BlockDeviceLU_Test () =
         ( lu :> ILU ).AbortTask source ( itt_me.fromPrim 0u ) ( itt_me.fromPrim 0u )
 
         Assert.True(( sema1.Wait 100000 ))
-        Assert.True(( cnt1 = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
 
         Assert.True(( sema2.Wait 100000 ))
-        Assert.True(( cnt2 = 16 ))
+        Assert.StrictEqual( 16, cnt2 )
 
         let m_TaskSet = pc.GetField( "m_TaskSet" ) :?> TaskSet
-        Assert.True(( m_TaskSet.Queue.Length = 0 ))
+        Assert.Empty m_TaskSet.Queue
 
     [<Fact>]
     member this.AbortTask_007() =
@@ -433,13 +433,13 @@ type BlockDeviceLU_Test () =
         let sema2 = new SemaphoreSlim( 0 )
 
         ( source.ProtocolService :?> CProtocolService_Stub ).p_SendOtherResponse <- ( fun source cnd pdu lun ->
-            Assert.True(( pdu.Opcode = OpcodeCd.SCSI_TASK_MGR_RES ))
+            Assert.StrictEqual( OpcodeCd.SCSI_TASK_MGR_RES, pdu.Opcode )
             let tmpdu = pdu :?> TaskManagementFunctionResponsePDU
-            Assert.True(( source = cid_me.fromPrim 0us ))
-            Assert.True(( cnd = concnt_me.fromPrim 0 ))
-            Assert.True(( tmpdu.Response = TaskMgrResCd.FUNCTION_COMPLETE ))
-            Assert.True(( tmpdu.InitiatorTaskTag = itt_me.fromPrim 0u ))
-            Assert.True(( lun = lun_me.zero ))
+            Assert.StrictEqual( cid_me.fromPrim 0us, source )
+            Assert.StrictEqual( concnt_me.fromPrim 0, cnd )
+            Assert.StrictEqual( TaskMgrResCd.FUNCTION_COMPLETE, tmpdu.Response )
+            Assert.StrictEqual( itt_me.fromPrim 0u, tmpdu.InitiatorTaskTag )
+            Assert.StrictEqual( lun_me.zero, lun )
             cnt1 <- cnt1 + 1
             sema1.Release() |> ignore
         )
@@ -480,8 +480,8 @@ type BlockDeviceLU_Test () =
 
         Assert.True(( sema1.Wait 100000 ))
         Assert.True(( sema2.Wait 100000 ))
-        Assert.True(( cnt1 = 1 ))
-        Assert.True(( cnt2 = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
+        Assert.StrictEqual( 1, cnt2 )
 
     [<Fact>]
     member this.AbortTaskSet_001() =
@@ -502,7 +502,7 @@ type BlockDeviceLU_Test () =
 
         ( lu :> ILU ).AbortTaskSet source ( itt_me.fromPrim 0u )
 
-        Assert.True(( cnt = 0 ))
+        Assert.StrictEqual( 0, cnt )
 
 
     [<Fact>]
@@ -514,13 +514,13 @@ type BlockDeviceLU_Test () =
         let sema1 = new SemaphoreSlim( 0 )
 
         ( source.ProtocolService :?> CProtocolService_Stub ).p_SendOtherResponse <- ( fun source cnd pdu lun ->
-            Assert.True(( pdu.Opcode = OpcodeCd.SCSI_TASK_MGR_RES ))
+            Assert.StrictEqual( OpcodeCd.SCSI_TASK_MGR_RES, pdu.Opcode )
             let tmpdu = pdu :?> TaskManagementFunctionResponsePDU
-            Assert.True(( source = cid_me.fromPrim 0us ))
-            Assert.True(( cnd = concnt_me.fromPrim 0 ))
-            Assert.True(( tmpdu.Response = TaskMgrResCd.FUNCTION_COMPLETE ))
-            Assert.True(( tmpdu.InitiatorTaskTag = itt_me.fromPrim 0u ))
-            Assert.True(( lun = lun_me.zero ))
+            Assert.StrictEqual( cid_me.fromPrim 0us, source )
+            Assert.StrictEqual( concnt_me.fromPrim 0, cnd )
+            Assert.StrictEqual( TaskMgrResCd.FUNCTION_COMPLETE, tmpdu.Response )
+            Assert.StrictEqual( itt_me.fromPrim 0u, tmpdu.InitiatorTaskTag )
+            Assert.StrictEqual( lun_me.zero, lun )
             cnt1 <- cnt1 + 1
             sema1.Release() |> ignore
         )
@@ -609,18 +609,18 @@ type BlockDeviceLU_Test () =
         ( lu :> ILU ).AbortTaskSet source ( itt_me.fromPrim 0u )
 
         Assert.True(( sema1.Wait 100000 ))
-        Assert.True(( cnt1 = 1 ))
-        Assert.True(( cnt.[0] = 0 ))
-        Assert.True(( cnt.[1] = 1 ))
-        Assert.True(( cnt.[2] = 0 ))
-        Assert.True(( cnt.[3] = 1 ))
-        Assert.True(( cnt.[4] = 0 ))
+        Assert.StrictEqual( 1, cnt1 )
+        Assert.StrictEqual( 0, cnt.[0] )
+        Assert.StrictEqual( 1, cnt.[1] )
+        Assert.StrictEqual( 0, cnt.[2] )
+        Assert.StrictEqual( 1, cnt.[3] )
+        Assert.StrictEqual( 0, cnt.[4] )
 
         let m_TaskSet = pc.GetField( "m_TaskSet" ) :?> TaskSet
         Assert.True(( ( BDTaskStat.getTask m_TaskSet.Queue.[0] ) = ( BDTaskStat.getTask tasks.[0] ) ))
         Assert.True(( ( BDTaskStat.getTask m_TaskSet.Queue.[1] ) = ( BDTaskStat.getTask tasks.[2] ) ))
         Assert.True(( ( BDTaskStat.getTask m_TaskSet.Queue.[2] ) = ( BDTaskStat.getTask tasks.[4] ) ))
-        Assert.True(( m_TaskSet.Queue.Length = 3 ))
+        Assert.StrictEqual( 3, m_TaskSet.Queue.Length )
 
     [<Fact>]
     member this.AbortTaskSet_004() =
@@ -665,7 +665,7 @@ type BlockDeviceLU_Test () =
         media.p_GetMediaIndex <- ( fun () -> mediaidx_me.zero )
         media.p_GetDescriptString <- ( fun () -> "" )
         sm.p_NotifyLUReset <- ( fun lun lu ->
-            Assert.True(( lun = lun_me.zero ))
+            Assert.StrictEqual( lun_me.zero, lun )
             cnt3 <- cnt3 + 1
             sema3.Release() |> ignore
         )
@@ -673,13 +673,13 @@ type BlockDeviceLU_Test () =
         ( lu :> ILU ).AbortTaskSet source ( itt_me.fromPrim 0u )
 
         Assert.True(( sema1.Wait 100000 ))
-        Assert.True(( cnt1 = 2 ))
+        Assert.StrictEqual( 2, cnt1 )
 
         Assert.True(( sema2.Wait 100000 ))
-        Assert.True(( cnt2 = 1 ))
+        Assert.StrictEqual( 1, cnt2 )
 
         Assert.True(( sema3.Wait 100000 ))
-        Assert.True(( cnt3 = 1 ))
+        Assert.StrictEqual( 1, cnt3 )
 
 
     [<Fact>]
@@ -747,7 +747,7 @@ type BlockDeviceLU_Test () =
         media.p_GetMediaIndex <- ( fun () -> mediaidx_me.zero )
         media.p_GetDescriptString <- ( fun () -> "" )
         sm.p_NotifyLUReset <- ( fun lun lu ->
-            Assert.True(( lun = lun_me.zero ))
+            Assert.StrictEqual( lun_me.zero, lun )
             cnt4 <- cnt4 + 1
             sema4.Release() |> ignore
         )
@@ -755,16 +755,16 @@ type BlockDeviceLU_Test () =
         ( lu :> ILU ).AbortTaskSet source ( itt_me.fromPrim 0u )
 
         Assert.True(( sema1.Wait 100000 ))
-        Assert.True(( cnt1 = 2 ))
+        Assert.StrictEqual( 2, cnt1 )
 
         Assert.True(( sema2.Wait 100000 ))
-        Assert.True(( cnt2 = 1 ))
+        Assert.StrictEqual( 1, cnt2 )
 
         Assert.True(( sema3.Wait 100000 ))
-        Assert.True(( cnt3 = 1 ))
+        Assert.StrictEqual( 1, cnt3 )
 
         Assert.True(( sema4.Wait 100000 ))
-        Assert.True(( cnt4 = 1 ))
+        Assert.StrictEqual( 1, cnt4 )
 
     [<Fact>]
     member this.AbortTaskSet_006() =
@@ -777,13 +777,13 @@ type BlockDeviceLU_Test () =
         let sema2 = new SemaphoreSlim( 0 )
 
         ( source.ProtocolService :?> CProtocolService_Stub ).p_SendOtherResponse <- ( fun source cnd pdu lun ->
-            Assert.True(( pdu.Opcode = OpcodeCd.SCSI_TASK_MGR_RES ))
+            Assert.StrictEqual( OpcodeCd.SCSI_TASK_MGR_RES, pdu.Opcode )
             let tmpdu = pdu :?> TaskManagementFunctionResponsePDU
-            Assert.True(( source = cid_me.fromPrim 0us ))
-            Assert.True(( cnd = concnt_me.fromPrim 0 ))
-            Assert.True(( tmpdu.Response = TaskMgrResCd.FUNCTION_COMPLETE ))
-            Assert.True(( tmpdu.InitiatorTaskTag = itt_me.fromPrim 0u ))
-            Assert.True(( lun = lun_me.zero ))
+            Assert.StrictEqual( cid_me.fromPrim 0us, source )
+            Assert.StrictEqual( concnt_me.fromPrim 0, cnd )
+            Assert.StrictEqual( TaskMgrResCd.FUNCTION_COMPLETE, tmpdu.Response )
+            Assert.StrictEqual( itt_me.fromPrim 0u, tmpdu.InitiatorTaskTag )
+            Assert.StrictEqual( lun_me.zero, lun )
             cnt1 <- cnt1 + 1
             sema1.Release() |> ignore
         )
@@ -813,13 +813,13 @@ type BlockDeviceLU_Test () =
         ( lu :> ILU ).AbortTaskSet source ( itt_me.fromPrim 0u )
 
         Assert.True(( sema1.Wait 100000 ))
-        Assert.True(( cnt1 = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
 
         Assert.True(( sema2.Wait 100000 ))
-        Assert.True(( cnt2 = 16 ))
+        Assert.StrictEqual( 16, cnt2 )
 
         let m_TaskSet = pc.GetField( "m_TaskSet" ) :?> TaskSet
-        Assert.True(( m_TaskSet.Queue.Length = 0 ))
+        Assert.Empty m_TaskSet.Queue
 
     [<Fact>]
     member this.AbortTaskSet_007() =
@@ -832,13 +832,13 @@ type BlockDeviceLU_Test () =
         let sema2 = new SemaphoreSlim( 0 )
 
         ( source.ProtocolService :?> CProtocolService_Stub ).p_SendOtherResponse <- ( fun source cnd pdu lun ->
-            Assert.True(( pdu.Opcode = OpcodeCd.SCSI_TASK_MGR_RES ))
+            Assert.StrictEqual( OpcodeCd.SCSI_TASK_MGR_RES, pdu.Opcode )
             let tmpdu = pdu :?> TaskManagementFunctionResponsePDU
-            Assert.True(( source = cid_me.fromPrim 0us ))
-            Assert.True(( cnd = concnt_me.fromPrim 0 ))
-            Assert.True(( tmpdu.Response = TaskMgrResCd.FUNCTION_COMPLETE ))
-            Assert.True(( tmpdu.InitiatorTaskTag = itt_me.fromPrim 0u ))
-            Assert.True(( lun = lun_me.zero ))
+            Assert.StrictEqual( cid_me.fromPrim 0us, source )
+            Assert.StrictEqual( concnt_me.fromPrim 0, cnd )
+            Assert.StrictEqual( TaskMgrResCd.FUNCTION_COMPLETE, tmpdu.Response )
+            Assert.StrictEqual( itt_me.fromPrim 0u, tmpdu.InitiatorTaskTag )
+            Assert.StrictEqual( lun_me.zero, lun )
             cnt1 <- cnt1 + 1
             sema1.Release() |> ignore
         )
@@ -888,8 +888,8 @@ type BlockDeviceLU_Test () =
 
         Assert.True(( sema1.Wait 100000 ))
         Assert.True(( sema2.Wait 100000 ))
-        Assert.True(( cnt1 = 1 ))
-        Assert.True(( cnt2 = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
+        Assert.StrictEqual( 1, cnt2 )
 
     [<Fact>]
     member this.ClearACA_001() =
@@ -910,7 +910,7 @@ type BlockDeviceLU_Test () =
 
         ( lu :> ILU ).ClearACA source ( itt_me.fromPrim 0u )
 
-        Assert.True(( cnt = 0 ))
+        Assert.StrictEqual( 0, cnt )
 
     [<Fact>]
     member this.ClearACA_002() =
@@ -921,13 +921,13 @@ type BlockDeviceLU_Test () =
         let sema1 = new SemaphoreSlim( 0 )
 
         ( source.ProtocolService :?> CProtocolService_Stub ).p_SendOtherResponse <- ( fun source cnd pdu lun ->
-            Assert.True(( pdu.Opcode = OpcodeCd.SCSI_TASK_MGR_RES ))
+            Assert.StrictEqual( OpcodeCd.SCSI_TASK_MGR_RES, pdu.Opcode )
             let tmpdu = pdu :?> TaskManagementFunctionResponsePDU
-            Assert.True(( source = cid_me.fromPrim 0us ))
-            Assert.True(( cnd = concnt_me.fromPrim 0 ))
-            Assert.True(( tmpdu.Response = TaskMgrResCd.FUNCTION_COMPLETE ))
-            Assert.True(( tmpdu.InitiatorTaskTag = itt_me.fromPrim 0u ))
-            Assert.True(( lun = lun_me.zero ))
+            Assert.StrictEqual( cid_me.fromPrim 0us, source )
+            Assert.StrictEqual( concnt_me.fromPrim 0, cnd )
+            Assert.StrictEqual( TaskMgrResCd.FUNCTION_COMPLETE, tmpdu.Response )
+            Assert.StrictEqual( itt_me.fromPrim 0u, tmpdu.InitiatorTaskTag )
+            Assert.StrictEqual( lun_me.zero, lun )
             cnt1 <- cnt1 + 1
             sema1.Release() |> ignore
         )
@@ -995,17 +995,17 @@ type BlockDeviceLU_Test () =
         ( lu :> ILU ).ClearACA source ( itt_me.fromPrim 0u )
 
         Assert.True(( sema1.Wait 100000 ))
-        Assert.True(( cnt1 = 1 ))
-        Assert.True(( cnt.[0] = 0 ))
-        Assert.True(( cnt.[1] = 1 ))
-        Assert.True(( cnt.[2] = 0 ))
-        Assert.True(( cnt.[3] = 0 ))
+        Assert.StrictEqual( 1, cnt1 )
+        Assert.StrictEqual( 0, cnt.[0] )
+        Assert.StrictEqual( 1, cnt.[1] )
+        Assert.StrictEqual( 0, cnt.[2] )
+        Assert.StrictEqual( 0, cnt.[3] )
 
         let m_TaskSet = pc.GetField( "m_TaskSet" ) :?> TaskSet
         Assert.True(( ( BDTaskStat.getTask m_TaskSet.Queue.[0] ) = testTasks1.[0] ))
         Assert.True(( ( BDTaskStat.getTask m_TaskSet.Queue.[1] ) = testTasks1.[2] ))
         Assert.True(( ( BDTaskStat.getTask m_TaskSet.Queue.[2] ) = testTasks1.[3] ))
-        Assert.True(( m_TaskSet.Queue.Length = 3 ))
+        Assert.StrictEqual( 3, m_TaskSet.Queue.Length )
         let waca = m_TaskSet.ACA
         Assert.True( waca.IsNone )
 
@@ -1055,7 +1055,7 @@ type BlockDeviceLU_Test () =
         media.p_GetMediaIndex <- ( fun () -> mediaidx_me.zero )
         media.p_GetDescriptString <- ( fun () -> "" )
         sm.p_NotifyLUReset <- ( fun lun lu ->
-            Assert.True(( lun = lun_me.zero ))
+            Assert.StrictEqual( lun_me.zero, lun )
             cnt3 <- cnt3 + 1
             sema3.Release() |> ignore
         )
@@ -1063,13 +1063,13 @@ type BlockDeviceLU_Test () =
         ( lu :> ILU ).ClearACA source ( itt_me.fromPrim 0u )
 
         Assert.True(( sema1.Wait 100000 ))
-        Assert.True(( cnt1 = 2 ))
+        Assert.StrictEqual( 2, cnt1 )
 
         Assert.True(( sema2.Wait 100000 ))
-        Assert.True(( cnt2 = 1 ))
+        Assert.StrictEqual( 1, cnt2 )
 
         Assert.True(( sema3.Wait 100000 ))
-        Assert.True(( cnt3 = 1 ))
+        Assert.StrictEqual( 1, cnt3 )
 
     [<Fact>]
     member this.ClearACA_005() =
@@ -1137,7 +1137,7 @@ type BlockDeviceLU_Test () =
         media.p_GetMediaIndex <- ( fun () -> mediaidx_me.zero )
         media.p_GetDescriptString <- ( fun () -> "" )
         sm.p_NotifyLUReset <- ( fun lun lu ->
-            Assert.True(( lun = lun_me.zero ))
+            Assert.StrictEqual( lun_me.zero, lun )
             cnt4 <- cnt4 + 1
             sema4.Release() |> ignore
         )
@@ -1145,16 +1145,16 @@ type BlockDeviceLU_Test () =
         ( lu :> ILU ).ClearACA source ( itt_me.fromPrim 0u )
 
         Assert.True(( sema1.Wait 100000 ))
-        Assert.True(( cnt1 = 2 ))
+        Assert.StrictEqual( 2, cnt1 )
 
         Assert.True(( sema2.Wait 100000 ))
-        Assert.True(( cnt2 = 1 ))
+        Assert.StrictEqual( 1, cnt2 )
 
         Assert.True(( sema3.Wait 100000 ))
-        Assert.True(( cnt3 = 1 ))
+        Assert.StrictEqual( 1, cnt3 )
 
         Assert.True(( sema4.Wait 100000 ))
-        Assert.True(( cnt4 = 1 ))
+        Assert.StrictEqual( 1, cnt4 )
 
 
     [<Fact>]
@@ -1168,13 +1168,13 @@ type BlockDeviceLU_Test () =
         let sema2 = new SemaphoreSlim( 0 )
 
         ( source.ProtocolService :?> CProtocolService_Stub ).p_SendOtherResponse <- ( fun source cnd pdu lun ->
-            Assert.True(( pdu.Opcode = OpcodeCd.SCSI_TASK_MGR_RES ))
+            Assert.StrictEqual( OpcodeCd.SCSI_TASK_MGR_RES, pdu.Opcode )
             let tmpdu = pdu :?> TaskManagementFunctionResponsePDU
-            Assert.True(( source = cid_me.fromPrim 0us ))
-            Assert.True(( cnd = concnt_me.fromPrim 0 ))
-            Assert.True(( tmpdu.Response = TaskMgrResCd.FUNCTION_COMPLETE ))
-            Assert.True(( tmpdu.InitiatorTaskTag = itt_me.fromPrim 0u ))
-            Assert.True(( lun = lun_me.zero ))
+            Assert.StrictEqual( cid_me.fromPrim 0us, source )
+            Assert.StrictEqual( concnt_me.fromPrim 0, cnd )
+            Assert.StrictEqual( TaskMgrResCd.FUNCTION_COMPLETE, tmpdu.Response )
+            Assert.StrictEqual( itt_me.fromPrim 0u, tmpdu.InitiatorTaskTag )
+            Assert.StrictEqual( lun_me.zero, lun )
             cnt1 <- cnt1 + 1
             sema1.Release() |> ignore
         )
@@ -1205,13 +1205,13 @@ type BlockDeviceLU_Test () =
         ( lu :> ILU ).ClearACA source ( itt_me.fromPrim 0u )
 
         Assert.True(( sema1.Wait 100000 ))
-        Assert.True(( cnt1 = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
 
         Assert.True(( sema2.Wait 100000 ))
-        Assert.True(( cnt2 = 16 ))
+        Assert.StrictEqual( 16, cnt2 )
 
         let m_TaskSet = pc.GetField( "m_TaskSet" ) :?> TaskSet
-        Assert.True(( m_TaskSet.Queue.Length = 0 ))
+        Assert.Empty m_TaskSet.Queue
 
     [<Fact>]
     member this.ClearACA_007() =
@@ -1224,13 +1224,13 @@ type BlockDeviceLU_Test () =
         let sema2 = new SemaphoreSlim( 0 )
 
         ( source.ProtocolService :?> CProtocolService_Stub ).p_SendOtherResponse <- ( fun source cnd pdu lun ->
-            Assert.True(( pdu.Opcode = OpcodeCd.SCSI_TASK_MGR_RES ))
+            Assert.StrictEqual( OpcodeCd.SCSI_TASK_MGR_RES, pdu.Opcode )
             let tmpdu = pdu :?> TaskManagementFunctionResponsePDU
-            Assert.True(( source = cid_me.fromPrim 0us ))
-            Assert.True(( cnd = concnt_me.fromPrim 0 ))
-            Assert.True(( tmpdu.Response = TaskMgrResCd.FUNCTION_COMPLETE ))
-            Assert.True(( tmpdu.InitiatorTaskTag = itt_me.fromPrim 0u ))
-            Assert.True(( lun = lun_me.zero ))
+            Assert.StrictEqual( cid_me.fromPrim 0us, source )
+            Assert.StrictEqual( concnt_me.fromPrim 0, cnd )
+            Assert.StrictEqual( TaskMgrResCd.FUNCTION_COMPLETE, tmpdu.Response )
+            Assert.StrictEqual( itt_me.fromPrim 0u, tmpdu.InitiatorTaskTag )
+            Assert.StrictEqual( lun_me.zero, lun )
             cnt1 <- cnt1 + 1
             sema1.Release() |> ignore
         )
@@ -1274,8 +1274,8 @@ type BlockDeviceLU_Test () =
 
         Assert.True(( sema1.Wait 100000 ))
         Assert.True(( sema2.Wait 100000 ))
-        Assert.True(( cnt1 = 1 ))
-        Assert.True(( cnt2 = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
+        Assert.StrictEqual( 1, cnt2 )
 
     [<Fact>]
     member this.ClearTaskSet_001() =
@@ -1296,7 +1296,7 @@ type BlockDeviceLU_Test () =
 
         ( lu :> ILU ).ClearTaskSet source ( itt_me.fromPrim 0u )
 
-        Assert.True(( cnt = 0 ))
+        Assert.StrictEqual( 0, cnt )
 
     [<Fact>]
     member this.ClearTaskSet_002() =
@@ -1307,13 +1307,13 @@ type BlockDeviceLU_Test () =
         let sema1 = new SemaphoreSlim( 0 )
 
         ( source.ProtocolService :?> CProtocolService_Stub ).p_SendOtherResponse <- ( fun source cnd pdu lun ->
-            Assert.True(( pdu.Opcode = OpcodeCd.SCSI_TASK_MGR_RES ))
+            Assert.StrictEqual( OpcodeCd.SCSI_TASK_MGR_RES, pdu.Opcode )
             let tmpdu = pdu :?> TaskManagementFunctionResponsePDU
-            Assert.True(( source = cid_me.fromPrim 0us ))
-            Assert.True(( cnd = concnt_me.fromPrim 0 ))
-            Assert.True(( tmpdu.Response = TaskMgrResCd.FUNCTION_COMPLETE ))
-            Assert.True(( tmpdu.InitiatorTaskTag = itt_me.fromPrim 0u ))
-            Assert.True(( lun = lun_me.zero ))
+            Assert.StrictEqual( cid_me.fromPrim 0us, source )
+            Assert.StrictEqual( concnt_me.fromPrim 0, cnd )
+            Assert.StrictEqual( TaskMgrResCd.FUNCTION_COMPLETE, tmpdu.Response )
+            Assert.StrictEqual( itt_me.fromPrim 0u, tmpdu.InitiatorTaskTag )
+            Assert.StrictEqual( lun_me.zero, lun )
             cnt1 <- cnt1 + 1
             sema1.Release() |> ignore
         )
@@ -1390,14 +1390,14 @@ type BlockDeviceLU_Test () =
         ( lu :> ILU ).ClearTaskSet source ( itt_me.fromPrim 0u )
 
         Assert.True(( sema1.Wait 100000 ))
-        Assert.True(( cnt1 = 1 ))
-        Assert.True(( cnt.[0] = 1 ))
-        Assert.True(( cnt.[1] = 1 ))
-        Assert.True(( cnt.[2] = 1 ))
-        Assert.True(( cnt.[3] = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
+        Assert.StrictEqual( 1, cnt.[0] )
+        Assert.StrictEqual( 1, cnt.[1] )
+        Assert.StrictEqual( 1, cnt.[2] )
+        Assert.StrictEqual( 1, cnt.[3] )
 
         let m_TaskSet = pc.GetField( "m_TaskSet" ) :?> TaskSet
-        Assert.True(( m_TaskSet.Queue.Length = 0 ))
+        Assert.Empty m_TaskSet.Queue
 
     [<Fact>]
     member this.ClearTaskSet_004() =
@@ -1443,7 +1443,7 @@ type BlockDeviceLU_Test () =
         media.p_GetMediaIndex <- ( fun () -> mediaidx_me.zero )
         media.p_GetDescriptString <- ( fun () -> "" )
         sm.p_NotifyLUReset <- ( fun lun lu ->
-            Assert.True(( lun = lun_me.zero ))
+            Assert.StrictEqual( lun_me.zero, lun )
             cnt3 <- cnt3 + 1
             sema3.Release() |> ignore
         )
@@ -1451,13 +1451,13 @@ type BlockDeviceLU_Test () =
         ( lu :> ILU ).ClearTaskSet source ( itt_me.fromPrim 0u )
 
         Assert.True(( sema1.Wait 100000 ))
-        Assert.True(( cnt1 = 2 ))
+        Assert.StrictEqual( 2, cnt1 )
 
         Assert.True(( sema2.Wait 100000 ))
-        Assert.True(( cnt2 = 1 ))
+        Assert.StrictEqual( 1, cnt2 )
 
         Assert.True(( sema3.Wait 100000 ))
-        Assert.True(( cnt3 = 1 ))
+        Assert.StrictEqual( 1, cnt3 )
 
     [<Fact>]
     member this.ClearTaskSet_005() =
@@ -1524,7 +1524,7 @@ type BlockDeviceLU_Test () =
         media.p_GetMediaIndex <- ( fun () -> mediaidx_me.zero )
         media.p_GetDescriptString <- ( fun () -> "" )
         sm.p_NotifyLUReset <- ( fun lun lu ->
-            Assert.True(( lun = lun_me.zero ))
+            Assert.StrictEqual( lun_me.zero, lun )
             cnt4 <- cnt4 + 1
             sema4.Release() |> ignore
         )
@@ -1532,16 +1532,16 @@ type BlockDeviceLU_Test () =
         ( lu :> ILU ).ClearTaskSet source ( itt_me.fromPrim 0u )
 
         Assert.True(( sema1.Wait 100000 ))
-        Assert.True(( cnt1 = 2 ))
+        Assert.StrictEqual( 2, cnt1 )
 
         Assert.True(( sema2.Wait 100000 ))
-        Assert.True(( cnt2 = 1 ))
+        Assert.StrictEqual( 1, cnt2 )
 
         Assert.True(( sema3.Wait 100000 ))
-        Assert.True(( cnt3 = 1 ))
+        Assert.StrictEqual( 1, cnt3 )
 
         Assert.True(( sema4.Wait 100000 ))
-        Assert.True(( cnt4 = 1 ))
+        Assert.StrictEqual( 1, cnt4 )
 
     [<Fact>]
     member this.ClearTaskSet_006() =
@@ -1554,13 +1554,13 @@ type BlockDeviceLU_Test () =
         let sema2 = new SemaphoreSlim( 0 )
 
         ( source.ProtocolService :?> CProtocolService_Stub ).p_SendOtherResponse <- ( fun source cnd pdu lun ->
-            Assert.True(( pdu.Opcode = OpcodeCd.SCSI_TASK_MGR_RES ))
+            Assert.StrictEqual( OpcodeCd.SCSI_TASK_MGR_RES, pdu.Opcode )
             let tmpdu = pdu :?> TaskManagementFunctionResponsePDU
-            Assert.True(( source = cid_me.fromPrim 0us ))
-            Assert.True(( cnd = concnt_me.fromPrim 0 ))
-            Assert.True(( tmpdu.Response = TaskMgrResCd.FUNCTION_COMPLETE ))
-            Assert.True(( tmpdu.InitiatorTaskTag = itt_me.fromPrim 0u ))
-            Assert.True(( lun = lun_me.zero ))
+            Assert.StrictEqual( cid_me.fromPrim 0us, source )
+            Assert.StrictEqual( concnt_me.fromPrim 0, cnd )
+            Assert.StrictEqual( TaskMgrResCd.FUNCTION_COMPLETE, tmpdu.Response )
+            Assert.StrictEqual( itt_me.fromPrim 0u, tmpdu.InitiatorTaskTag )
+            Assert.StrictEqual( lun_me.zero, lun )
             cnt1 <- cnt1 + 1
             sema1.Release() |> ignore
         )
@@ -1590,13 +1590,13 @@ type BlockDeviceLU_Test () =
         ( lu :> ILU ).ClearTaskSet source ( itt_me.fromPrim 0u )
 
         Assert.True(( sema1.Wait 100000 ))
-        Assert.True(( cnt1 = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
 
         Assert.True(( sema2.Wait 100000 ))
-        Assert.True(( cnt2 = 16 ))
+        Assert.StrictEqual( 16, cnt2 )
 
         let m_TaskSet = pc.GetField( "m_TaskSet" ) :?> TaskSet
-        Assert.True(( m_TaskSet.Queue.Length = 0 ))
+        Assert.Empty m_TaskSet.Queue
 
     [<Fact>]
     member this.LogicalUnitReset_001() =
@@ -1617,7 +1617,7 @@ type BlockDeviceLU_Test () =
 
         ( lu :> ILU ).LogicalUnitReset ( ValueSome source ) ( ValueSome( itt_me.fromPrim 0u ) ) true
 
-        Assert.True(( cnt = 0 ))
+        Assert.StrictEqual( 0, cnt )
 
 
     [<Fact>]
@@ -1633,13 +1633,13 @@ type BlockDeviceLU_Test () =
         let sema3 = new SemaphoreSlim( 0 )
 
         ( source.ProtocolService :?> CProtocolService_Stub ).p_SendOtherResponse <- ( fun source cnd pdu lun ->
-            Assert.True(( pdu.Opcode = OpcodeCd.SCSI_TASK_MGR_RES ))
+            Assert.StrictEqual( OpcodeCd.SCSI_TASK_MGR_RES, pdu.Opcode )
             let tmpdu = pdu :?> TaskManagementFunctionResponsePDU
-            Assert.True(( source = cid_me.fromPrim 0us ))
-            Assert.True(( cnd = concnt_me.fromPrim 0 ))
-            Assert.True(( tmpdu.Response = TaskMgrResCd.FUNCTION_COMPLETE ))
-            Assert.True(( tmpdu.InitiatorTaskTag = itt_me.fromPrim 0u ))
-            Assert.True(( lun = lun_me.zero ))
+            Assert.StrictEqual( cid_me.fromPrim 0us, source )
+            Assert.StrictEqual( concnt_me.fromPrim 0, cnd )
+            Assert.StrictEqual( TaskMgrResCd.FUNCTION_COMPLETE, tmpdu.Response )
+            Assert.StrictEqual( itt_me.fromPrim 0u, tmpdu.InitiatorTaskTag )
+            Assert.StrictEqual( lun_me.zero, lun )
             cnt1 <- cnt1 + 1
             sema1.Release() |> ignore
         )
@@ -1717,7 +1717,7 @@ type BlockDeviceLU_Test () =
         pc.SetField( "m_TaskSet", queue1 )
 
         sm.p_NotifyLUReset <- ( fun lun arglu ->
-            Assert.True(( lun = lun_me.zero ))
+            Assert.StrictEqual( lun_me.zero, lun )
             Assert.True(( arglu = ( lu :> ILU ) ))
             cnt2 <- cnt2 + 1
             sema2.Release() |> ignore
@@ -1732,21 +1732,21 @@ type BlockDeviceLU_Test () =
         ( lu :> ILU ).LogicalUnitReset ( ValueSome source ) ( ValueSome ( itt_me.fromPrim 0u ) ) true
 
         Assert.True(( sema1.Wait 100000 ))
-        Assert.True(( cnt1 = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
 
         Assert.True(( sema2.Wait 100000 ))
-        Assert.True(( cnt2 = 1 ))
+        Assert.StrictEqual( 1, cnt2 )
 
         Assert.True(( sema3.Wait 100000 ))
-        Assert.True(( cnt3 = 1 ))
+        Assert.StrictEqual( 1, cnt3 )
 
-        Assert.True(( cnt.[0] = 1 ))
-        Assert.True(( cnt.[1] = 1 ))
-        Assert.True(( cnt.[2] = 1 ))
-        Assert.True(( cnt.[3] = 1 ))
+        Assert.StrictEqual( 1, cnt.[0] )
+        Assert.StrictEqual( 1, cnt.[1] )
+        Assert.StrictEqual( 1, cnt.[2] )
+        Assert.StrictEqual( 1, cnt.[3] )
 
         let m_TaskSet = pc.GetField( "m_TaskSet" ) :?> TaskSet
-        Assert.True(( m_TaskSet.Queue.Length = 0 ))
+        Assert.Empty m_TaskSet.Queue
         let waca = m_TaskSet.ACA
         Assert.True( waca.IsNone )
 
@@ -1792,7 +1792,7 @@ type BlockDeviceLU_Test () =
         media.p_GetMediaIndex <- ( fun () -> mediaidx_me.zero )
         media.p_GetDescriptString <- ( fun () -> "" )
         sm.p_NotifyLUReset <- ( fun lun lu ->
-            Assert.True(( lun = lun_me.zero ))
+            Assert.StrictEqual( lun_me.zero, lun )
             cnt3 <- cnt3 + 1
             sema3.Release() |> ignore
         )
@@ -1800,13 +1800,13 @@ type BlockDeviceLU_Test () =
         ( lu :> ILU ).LogicalUnitReset ( ValueSome source ) ( ValueSome ( itt_me.fromPrim 0u ) ) true
 
         Assert.True(( sema1.Wait 100000 ))
-        Assert.True(( cnt1 = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
 
         Assert.True(( sema2.Wait 100000 ))
-        Assert.True(( cnt2 = 1 ))
+        Assert.StrictEqual( 1, cnt2 )
 
         Assert.True(( sema3.Wait 100000 ))
-        Assert.True(( cnt3 = 1 ))
+        Assert.StrictEqual( 1, cnt3 )
 
     [<Fact>]
     member this.LogicalUnitReset_005() =
@@ -1872,7 +1872,7 @@ type BlockDeviceLU_Test () =
         media.p_GetMediaIndex <- ( fun () -> mediaidx_me.zero )
         media.p_GetDescriptString <- ( fun () -> "" )
         sm.p_NotifyLUReset <- ( fun lun lu ->
-            Assert.True(( lun = lun_me.zero ))
+            Assert.StrictEqual( lun_me.zero, lun )
             cnt4 <- cnt4 + 1
             sema4.Release() |> ignore
         )
@@ -1880,16 +1880,16 @@ type BlockDeviceLU_Test () =
         ( lu :> ILU ).LogicalUnitReset ( ValueSome source ) ( ValueSome ( itt_me.fromPrim 0u ) ) true
 
         Assert.True(( sema1.Wait 100000 ))
-        Assert.True(( cnt1 = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
 
         Assert.True(( sema2.Wait 100000 ))
-        Assert.True(( cnt2 = 1 ))
+        Assert.StrictEqual( 1, cnt2 )
 
         Assert.True(( sema3.Wait 100000 ))
-        Assert.True(( cnt3 = 1 ))
+        Assert.StrictEqual( 1, cnt3 )
 
         Assert.True(( sema4.Wait 100000 ))
-        Assert.True(( cnt4 = 1 ))
+        Assert.StrictEqual( 1, cnt4 )
 
     [<Fact>]
     member this.LogicalUnitReset_006() =
@@ -1906,13 +1906,13 @@ type BlockDeviceLU_Test () =
         let sema4 = new SemaphoreSlim( 0 )
 
         ( source.ProtocolService :?> CProtocolService_Stub ).p_SendOtherResponse <- ( fun source cnd pdu lun ->
-            Assert.True(( pdu.Opcode = OpcodeCd.SCSI_TASK_MGR_RES ))
+            Assert.StrictEqual( OpcodeCd.SCSI_TASK_MGR_RES, pdu.Opcode )
             let tmpdu = pdu :?> TaskManagementFunctionResponsePDU
-            Assert.True(( source = cid_me.fromPrim 0us ))
-            Assert.True(( cnd = concnt_me.fromPrim 0 ))
-            Assert.True(( tmpdu.Response = TaskMgrResCd.FUNCTION_COMPLETE ))
-            Assert.True(( tmpdu.InitiatorTaskTag = itt_me.fromPrim 0u ))
-            Assert.True(( lun = lun_me.zero ))
+            Assert.StrictEqual( cid_me.fromPrim 0us, source )
+            Assert.StrictEqual( concnt_me.fromPrim 0, cnd )
+            Assert.StrictEqual( TaskMgrResCd.FUNCTION_COMPLETE, tmpdu.Response )
+            Assert.StrictEqual( itt_me.fromPrim 0u, tmpdu.InitiatorTaskTag )
+            Assert.StrictEqual( lun_me.zero, lun )
             cnt1 <- cnt1 + 1
             sema1.Release() |> ignore
         )
@@ -1946,7 +1946,7 @@ type BlockDeviceLU_Test () =
         media.p_GetMediaIndex <- ( fun () -> mediaidx_me.zero )
         media.p_GetDescriptString <- ( fun () -> "" )
         sm.p_NotifyLUReset <- ( fun lun lu ->
-            Assert.True(( lun = lun_me.zero ))
+            Assert.StrictEqual( lun_me.zero, lun )
             cnt4 <- cnt4 + 1
             sema4.Release() |> ignore
         )
@@ -1954,19 +1954,19 @@ type BlockDeviceLU_Test () =
         ( lu :> ILU ).LogicalUnitReset ( ValueSome source ) ( ValueSome ( itt_me.fromPrim 0u ) ) true
 
         Assert.True(( sema1.Wait 100000 ))
-        Assert.True(( cnt1 = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
 
         Assert.True(( sema2.Wait 100000 ))
-        Assert.True(( cnt2 = 16 ))
+        Assert.StrictEqual( 16, cnt2 )
 
         Assert.True(( sema3.Wait 100000 ))
-        Assert.True(( cnt3 = 1 ))
+        Assert.StrictEqual( 1, cnt3 )
 
         Assert.True(( sema4.Wait 100000 ))
-        Assert.True(( cnt4 = 1 ))
+        Assert.StrictEqual( 1, cnt4 )
 
         let m_TaskSet = pc.GetField( "m_TaskSet" ) :?> TaskSet
-        Assert.True(( m_TaskSet.Queue.Length = 0 ))
+        Assert.Empty m_TaskSet.Queue
 
     [<Fact>]
     member this.LogicalUnitReset_007() =
@@ -1984,7 +1984,7 @@ type BlockDeviceLU_Test () =
         media.p_GetMediaIndex <- ( fun () -> mediaidx_me.zero )
         media.p_GetDescriptString <- ( fun () -> "" )
         sm.p_NotifyLUReset <- ( fun lun lu ->
-            Assert.True(( lun = lun_me.zero ))
+            Assert.StrictEqual( lun_me.zero, lun )
             cnt4 <- cnt4 + 1
             sema4.Release() |> ignore
         )
@@ -1992,10 +1992,10 @@ type BlockDeviceLU_Test () =
         ( lu :> ILU ).LogicalUnitReset ( ValueSome source ) ( ValueSome ( itt_me.fromPrim 0u ) ) false
 
         Assert.True(( sema3.Wait 100000 ))
-        Assert.True(( cnt3 = 1 ))
+        Assert.StrictEqual( 1, cnt3 )
 
         Assert.True(( sema4.Wait 100000 ))
-        Assert.True(( cnt4 = 1 ))
+        Assert.StrictEqual( 1, cnt4 )
 
     [<Fact>]
     member this.LogicalUnitReset_008() =
@@ -2037,7 +2037,7 @@ type BlockDeviceLU_Test () =
         media.p_GetMediaIndex <- ( fun () -> mediaidx_me.zero )
         media.p_GetDescriptString <- ( fun () -> "" )
         sm.p_NotifyLUReset <- ( fun lun lu ->
-            Assert.True(( lun = lun_me.zero ))
+            Assert.StrictEqual( lun_me.zero, lun )
             cnt4 <- cnt4 + 1
             sema4.Release() |> ignore
         )
@@ -2046,13 +2046,13 @@ type BlockDeviceLU_Test () =
         ( lu :> ILU ).LogicalUnitReset ValueNone ValueNone true
 
         Assert.True(( sema1.Wait 100000 ))
-        Assert.True(( cnt1 = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
 
         Assert.True(( sema3.Wait 100000 ))
-        Assert.True(( cnt3 = 1 ))
+        Assert.StrictEqual( 1, cnt3 )
 
         Assert.True(( sema4.Wait 100000 ))
-        Assert.True(( cnt4 = 1 ))
+        Assert.StrictEqual( 1, cnt4 )
 
     [<Fact>]
     member this.NotifyLUReset_001() =
@@ -2089,18 +2089,18 @@ type BlockDeviceLU_Test () =
         media.p_GetMediaIndex <- ( fun () -> mediaidx_me.zero )
         media.p_GetDescriptString <- ( fun () -> "" )
         sm.p_NotifyLUReset <- ( fun lun lu ->
-            Assert.True(( lun = lun_me.zero ))
+            Assert.StrictEqual( lun_me.zero, lun )
             cnt4 <- cnt4 + 1
         )
 
         pc.Invoke( "NotifyLUReset", source, itt_me.fromPrim 0u ) :?> unit
 
-        Assert.True(( cnt2 = 16 ))
-        Assert.True(( cnt3 = 1 ))
-        Assert.True(( cnt4 = 1 ))
+        Assert.StrictEqual( 16, cnt2 )
+        Assert.StrictEqual( 1, cnt3 )
+        Assert.StrictEqual( 1, cnt4 )
 
         let m_TaskSet = pc.GetField( "m_TaskSet" ) :?> TaskSet
-        Assert.True(( m_TaskSet.Queue.Length = 0 ))
+        Assert.Empty m_TaskSet.Queue
 
     [<Fact>]
     member this.NotifyLUReset_002() =
@@ -2142,18 +2142,18 @@ type BlockDeviceLU_Test () =
         media.p_GetMediaIndex <- ( fun () -> mediaidx_me.zero )
         media.p_GetDescriptString <- ( fun () -> "" )
         sm.p_NotifyLUReset <- ( fun lun lu ->
-            Assert.True(( lun = lun_me.zero ))
+            Assert.StrictEqual( lun_me.zero, lun )
             cnt4 <- cnt4 + 1
         )
 
         pc.Invoke( "NotifyLUReset", source, itt_me.fromPrim 0u ) :?> unit
 
-        Assert.True(( cnt2 = 1 ))
-        Assert.True(( cnt3 = 1 ))
-        Assert.True(( cnt4 = 1 ))
+        Assert.StrictEqual( 1, cnt2 )
+        Assert.StrictEqual( 1, cnt3 )
+        Assert.StrictEqual( 1, cnt4 )
 
         let m_TaskSet = pc.GetField( "m_TaskSet" ) :?> TaskSet
-        Assert.True(( m_TaskSet.Queue.Length = 0 ))
+        Assert.Empty m_TaskSet.Queue
 
     [<Fact>]
     member this.NotifyLUReset_003() =
@@ -2169,22 +2169,22 @@ type BlockDeviceLU_Test () =
         media.p_GetMediaIndex <- ( fun () -> mediaidx_me.zero )
         media.p_GetDescriptString <- ( fun () -> "" )
         sm.p_NotifyLUReset <- ( fun lun lu ->
-            Assert.True(( lun = lun_me.zero ))
+            Assert.StrictEqual( lun_me.zero, lun )
             cnt4 <- cnt4 + 1
         )
 
         pc.Invoke( "NotifyLUReset", source, itt_me.fromPrim 0u ) :?> unit
 
         let m_TaskSet = pc.GetField( "m_TaskSet" ) :?> TaskSet
-        Assert.True(( m_TaskSet.Queue.Length = 0 ))
+        Assert.Empty m_TaskSet.Queue
 
-        Assert.True(( cnt3 = 1 ))
-        Assert.True(( cnt4 = 1 ))
+        Assert.StrictEqual( 1, cnt3 )
+        Assert.StrictEqual( 1, cnt4 )
 
         pc.Invoke( "NotifyLUReset", source, itt_me.fromPrim 0u ) :?> unit
 
-        Assert.True(( cnt3 = 1 ))
-        Assert.True(( cnt4 = 1 ))
+        Assert.StrictEqual( 1, cnt3 )
+        Assert.StrictEqual( 1, cnt4 )
 
     [<Fact>]
     member this.NotifyLUReset_004() =
@@ -2223,18 +2223,18 @@ type BlockDeviceLU_Test () =
         media.p_GetMediaIndex <- ( fun () -> mediaidx_me.zero )
         media.p_GetDescriptString <- ( fun () -> "" )
         sm.p_NotifyLUReset <- ( fun lun lu ->
-            Assert.True(( lun = lun_me.zero ))
+            Assert.StrictEqual( lun_me.zero, lun )
             cnt4 <- cnt4 + 1
         )
 
         pc.Invoke( "NotifyLUReset", source, itt_me.fromPrim 0u ) :?> unit
 
-        Assert.True(( cnt2 = 16 ))
-        Assert.True(( cnt3 = 1 ))
-        Assert.True(( cnt4 = 1 ))
+        Assert.StrictEqual( 16, cnt2 )
+        Assert.StrictEqual( 1, cnt3 )
+        Assert.StrictEqual( 1, cnt4 )
 
         let m_TaskSet = pc.GetField( "m_TaskSet" ) :?> TaskSet
-        Assert.True(( m_TaskSet.Queue.Length = 0 ))
+        Assert.Empty m_TaskSet.Queue
 
     [<Fact>]
     member this.DeleteTask_001() =
@@ -2264,14 +2264,14 @@ type BlockDeviceLU_Test () =
             let queue2 =
                 pc.Invoke( "DeleteTask", testTasks1.[j], queue1 ) :?> TaskSet
 
-            Assert.True(( queue2.Queue.Length = 15 ))
+            Assert.StrictEqual( 15, queue2.Queue.Length )
             for i = 0 to 14 do
                 if i < j then
                     let witt = ( BDTaskStat.getTask  queue2.Queue.[i] ).InitiatorTaskTag
-                    Assert.True(( witt = itt_me.fromPrim ( uint32 i ) ))
+                    Assert.StrictEqual( itt_me.fromPrim ( uint32 i ), witt )
                 if i >= j then
                     let witt = ( BDTaskStat.getTask queue2.Queue.[i] ).InitiatorTaskTag
-                    Assert.True(( witt = itt_me.fromPrim ( uint32 i + 1u ) ))
+                    Assert.StrictEqual( itt_me.fromPrim ( uint32 i + 1u ), witt )
 
     [<Fact>]
     member this.DeleteTask_002() =
@@ -2301,7 +2301,7 @@ type BlockDeviceLU_Test () =
         let queue2 =
             pc.Invoke( "DeleteTask", wtask, queue1 ) :?> TaskSet
 
-        Assert.True(( queue2.Queue.Length = 16 ))
+        Assert.StrictEqual( 16, queue2.Queue.Length )
         for i = 0 to 15 do
             Assert.True(( ( BDTaskStat.getTask queue2.Queue.[i] ) = testTasks1.[i] ))
 
@@ -2323,7 +2323,7 @@ type BlockDeviceLU_Test () =
         let queue2 =
             pc.Invoke( "DeleteTask", wtask, queue1 ) :?> TaskSet
 
-        Assert.True(( queue2.Queue.Length = 0 ))
+        Assert.Empty queue2.Queue
 
     [<Fact>]
     member this.CheckUnitAttentionStatus_001() =
@@ -2513,7 +2513,7 @@ type BlockDeviceLU_Test () =
         )
         |> ignore
         let r = pc.Invoke( "CheckUnitAttentionStatus", wtask ) :?> SCSIACAException voption
-        Assert.True( r.Value.Status = ScsiCmdStatCd.CHECK_CONDITION )
+        Assert.StrictEqual( ScsiCmdStatCd.CHECK_CONDITION, r.Value.Status )
 
     [<Fact>]
     member this.CheckUnitAttentionStatus_007() =
@@ -2565,8 +2565,7 @@ type BlockDeviceLU_Test () =
         )
         |> ignore
         let r = pc.Invoke( "CheckUnitAttentionStatus", wtask ) :?> SCSIACAException voption
-        Assert.True( r.Value.Status = ScsiCmdStatCd.TASK_ABORTED )
-
+        Assert.StrictEqual( ScsiCmdStatCd.TASK_ABORTED, r.Value.Status )
 
     [<Fact>]
     member this.LUResetStatus_001() =
@@ -2619,7 +2618,7 @@ type BlockDeviceLU_Test () =
         let r1 =
             inlu.GetUnitAttention( ( new ITNexus( "INIT", isid_me.zero, "TARG", tpgt_me.fromPrim 0us ) ) )
         Assert.True( r1.IsSome )
-        Assert.True(( r1.Value.Status = ScsiCmdStatCd.CHECK_CONDITION ))
+        Assert.StrictEqual( ScsiCmdStatCd.CHECK_CONDITION, r1.Value.Status )
 
         let r2 =
             inlu.GetUnitAttention( ( new ITNexus( "INIT", isid_me.fromElem 1uy 1uy 2us 3uy 4us, "TARG", tpgt_me.fromPrim 5us ) ) )
@@ -2649,7 +2648,7 @@ type BlockDeviceLU_Test () =
         ua.Clear()
 
         inlu.ClearUnitAttention( ( new ITNexus( "INIT", isid_me.zero, "TARG", tpgt_me.fromPrim 0us ) ) )
-        Assert.True(( ua.Count = 0 ))
+        Assert.StrictEqual( 0, ua.Count )
 
         ua.TryAdd(
             source.I_TNexus.InitiatorPortName,
@@ -2676,12 +2675,12 @@ type BlockDeviceLU_Test () =
         )
         |> ignore
 
-        Assert.True(( ua.Count = 2 ))
+        Assert.StrictEqual( 2, ua.Count )
         inlu.ClearUnitAttention( ( new ITNexus( "INIT", isid_me.zero, "TARG", tpgt_me.fromPrim 0us ) ) )
-        Assert.True(( ua.Count = 1 ))
+        Assert.StrictEqual( 1, ua.Count )
 
         inlu.ClearUnitAttention( ( new ITNexus( "INIT", isid_me.zero, "TARG_ABC", tpgt_me.fromPrim 0us ) ) )
-        Assert.True(( ua.Count = 1 ))
+        Assert.StrictEqual( 1, ua.Count )
 
 
     [<Fact>]
@@ -2698,13 +2697,13 @@ type BlockDeviceLU_Test () =
         let ex_1 = BlockDeviceLU_Test.defSCSIACAException ValueNone ScsiCmdStatCd.CHECK_CONDITION SenseKeyCd.ILLEGAL_REQUEST ASCCd.ACCESS_DENIED_ACL_LUN_CONFLICT
         let ex_2 = BlockDeviceLU_Test.defSCSIACAException ValueNone ScsiCmdStatCd.CHECK_CONDITION SenseKeyCd.ILLEGAL_REQUEST ASCCd.ACCESS_DENIED_ACL_LUN_CONFLICT
         inlu.EstablishUnitAttention iportn_1 ex_1
-        Assert.True(( ua.Count = 1 ))
+        Assert.StrictEqual( 1, ua.Count )
 
         inlu.EstablishUnitAttention iportn_2 ex_2
-        Assert.True(( ua.Count = 2 ))
+        Assert.StrictEqual( 2, ua.Count )
 
         inlu.EstablishUnitAttention iportn_1 ex_1
-        Assert.True(( ua.Count = 2 ))
+        Assert.StrictEqual( 2, ua.Count )
 
     [<Fact>]
     member this.NotifyTerminateTask_001() =
@@ -2748,10 +2747,10 @@ type BlockDeviceLU_Test () =
         inlu.NotifyTerminateTask taskStub_1
 
         w.Wait()
-        Assert.True(( cnt = 1 ))
+        Assert.StrictEqual( 1, cnt )
 
         let m_TaskSet = pc.GetField( "m_TaskSet" ) :?> TaskSet
-        Assert.True(( m_TaskSet.Queue.Length = 1 ))
+        Assert.StrictEqual( 1, m_TaskSet.Queue.Length )
 
     [<Fact>]
     member this.NotifyTerminateTaskWithException_001() =
@@ -2791,13 +2790,13 @@ type BlockDeviceLU_Test () =
         inlu.NotifyTerminateTaskWithException ( BDTaskStat.getTask testTasks.[0] ) ( new Exception() )
 
         Assert.True(( sema1.Wait 100000 ))
-        Assert.True(( cnt1 = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
 
         Assert.True(( sema2.Wait 100000 ))
-        Assert.True(( cnt2 = 1 ))
+        Assert.StrictEqual( 1, cnt2 )
 
         let m_TaskSet = pc.GetField( "m_TaskSet" ) :?> TaskSet
-        Assert.True(( m_TaskSet.Queue.Length = 0 ))
+        Assert.Empty m_TaskSet.Queue
 
     [<Fact>]
     member this.NotifyTerminateTaskWithException_002() =
@@ -2844,8 +2843,8 @@ type BlockDeviceLU_Test () =
 
         w.Wait()
 
-        Assert.True(( cnt1 = 15 ))
-        Assert.True(( cnt2 = 1 ))
+        Assert.StrictEqual( 15, cnt1 )
+        Assert.StrictEqual( 1, cnt2 )
 
     [<Fact>]
     member this.NotifyTerminateTaskWithException_003() =
@@ -2902,10 +2901,10 @@ type BlockDeviceLU_Test () =
         inlu.NotifyTerminateTaskWithException ( BDTaskStat.getTask testTasks.[0] ) ex
 
         Assert.True(( sema1.Wait 100000 ))
-        Assert.True(( cnt1 = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
 
         Assert.True(( sema2.Wait 100000 ))
-        Assert.True(( cnt2 = 1 ))
+        Assert.StrictEqual( 1, cnt2 )
 
     [<Fact>]
     member _.FindQueueByITT_001() =
@@ -2956,19 +2955,19 @@ type BlockDeviceLU_Test () =
 
         let r1 =
             PrivateCaller.Invoke< BlockDeviceLU >( "FindQueueByITT", [| immTestTasks :> obj; src1 :> obj; ( itt_me.fromPrim 0u ) :> obj; |] ) :?> int
-        Assert.True(( r1 = 0 ))
+        Assert.StrictEqual( 0, r1 )
 
         let r2 =
             PrivateCaller.Invoke< BlockDeviceLU >( "FindQueueByITT", [| immTestTasks :> obj; src1 :> obj; ( itt_me.fromPrim 4u ) :> obj; |] ) :?> int
-        Assert.True(( r2 = 4 ))
+        Assert.StrictEqual( 4, r2 )
 
         let r3 =
             PrivateCaller.Invoke< BlockDeviceLU >( "FindQueueByITT", [| immTestTasks :> obj; src1 :> obj; ( itt_me.fromPrim 5u ) :> obj; |] ) :?> int
-        Assert.True(( r3 = -1 ))
+        Assert.StrictEqual( -1, r3 )
 
         let r4 =
             PrivateCaller.Invoke< BlockDeviceLU >( "FindQueueByITT", [| immTestTasks :> obj; src2 :> obj; ( itt_me.fromPrim 5u ) :> obj; |] ) :?> int
-        Assert.True(( r4 = 5 ))
+        Assert.StrictEqual( 5, r4 )
 
     [<Fact>]
     member _.FindQueueByITT_002() =
@@ -2976,7 +2975,7 @@ type BlockDeviceLU_Test () =
         let source = BlockDeviceLU_Test.cmdSource()
         let r1 =
             PrivateCaller.Invoke< BlockDeviceLU >( "FindQueueByITT", [| tasks :> obj; source :> obj; ( itt_me.fromPrim 0u ) :> obj; |] ) :?> int
-        Assert.True(( r1 = -1 ))
+        Assert.StrictEqual( -1, r1 )
 
     [<Fact>]
     member this.CheckOverlappedTask_001() =
@@ -3012,12 +3011,11 @@ type BlockDeviceLU_Test () =
             ACA = ValueNone;
         }
 
-        try
-            pc.Invoke( "CheckOverlappedTask", testTasks.ToImmutableArray(), source, itt_me.fromPrim 0u ) |> ignore
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            Assert.True(( x.Status = ScsiCmdStatCd.CHECK_CONDITION ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                pc.Invoke( "CheckOverlappedTask", testTasks.ToImmutableArray(), source, itt_me.fromPrim 0u ) |> ignore
+            )
+        Assert.StrictEqual( ScsiCmdStatCd.CHECK_CONDITION, x.Status )
 
     [<Fact>]
     member this.CheckOverlappedTask_003() =
@@ -3127,16 +3125,16 @@ type BlockDeviceLU_Test () =
         let queue2 =
             pc.Invoke( "AddNewScsiTaskToQueue", source :> obj, scsiCmd :> obj, cdb :> obj, scsiData :> obj, queue1 ) :?> TaskSet
 
-        Assert.True(( queue2.Queue.Length = 1 ))
-        Assert.True(( ( BDTaskStat.getTask queue2.Queue.[0] ).TaskType = BlockDeviceTaskType.InternalTask ))
+        Assert.StrictEqual( 1, queue2.Queue.Length )
+        Assert.StrictEqual( BlockDeviceTaskType.InternalTask, ( BDTaskStat.getTask queue2.Queue.[0] ).TaskType )
         let wt = ( BDTaskStat.getTask queue2.Queue.[0] ) :?> SendErrorStatusTask
-        Assert.True(( ( wt :> IBlockDeviceTask ).ReceivedDataLength = 60u ))
+        Assert.StrictEqual( 60u, ( wt :> IBlockDeviceTask ).ReceivedDataLength )
 
         let pc_task = new PrivateCaller( wt )
         let status = pc_task.GetField( "m_StatCode" ) :?> ScsiCmdStatCd
-        Assert.True(( status = ScsiCmdStatCd.ACA_ACTIVE ))
+        Assert.StrictEqual( ScsiCmdStatCd.ACA_ACTIVE, status )
         let respCode = pc_task.GetField( "m_RespCode" ) :?> iScsiSvcRespCd
-        Assert.True(( respCode = iScsiSvcRespCd.COMMAND_COMPLETE ))
+        Assert.StrictEqual( iScsiSvcRespCd.COMMAND_COMPLETE, respCode )
 
     [<Fact>]
     member this.AddNewScsiTaskToQueue_002() =
@@ -3170,16 +3168,16 @@ type BlockDeviceLU_Test () =
         let queue2 =
             pc.Invoke( "AddNewScsiTaskToQueue", source :> obj, scsiCmd :> obj, cdb :> obj, scsiData :> obj, queue1 ) :?> TaskSet
 
-        Assert.True(( queue2.Queue.Length = 2 ))
-        Assert.True( ( BDTaskStat.getTask queue2.Queue.[1] ).TaskType = BlockDeviceTaskType.InternalTask )
+        Assert.StrictEqual( 2, queue2.Queue.Length )
+        Assert.StrictEqual( BlockDeviceTaskType.InternalTask, ( BDTaskStat.getTask queue2.Queue.[1] ).TaskType )
         let wt = ( BDTaskStat.getTask queue2.Queue.[1] ) :?> SendErrorStatusTask
-        Assert.True(( ( wt :> IBlockDeviceTask ).ReceivedDataLength = 30u ))
+        Assert.StrictEqual( 30u, ( wt :> IBlockDeviceTask ).ReceivedDataLength )
 
         let pc_task = new PrivateCaller( wt )
         let status = pc_task.GetField( "m_StatCode" ) :?> ScsiCmdStatCd
-        Assert.True(( status = ScsiCmdStatCd.ACA_ACTIVE ))
+        Assert.StrictEqual( ScsiCmdStatCd.ACA_ACTIVE, status )
         let respCode = pc_task.GetField( "m_RespCode" ) :?> iScsiSvcRespCd
-        Assert.True(( respCode = iScsiSvcRespCd.COMMAND_COMPLETE ))
+        Assert.StrictEqual( iScsiSvcRespCd.COMMAND_COMPLETE, respCode )
 
     [<Fact>]
     member this.AddNewScsiTaskToQueue_003() =
@@ -3207,13 +3205,13 @@ type BlockDeviceLU_Test () =
         let queue2 =
             pc.Invoke( "AddNewScsiTaskToQueue", source :> obj, scsiCmd :> obj, cdb :> obj, scsiData :> obj, queue1 ) :?> TaskSet
 
-        Assert.True(( queue2.Queue.Length = 1 ))
-        Assert.True( ( BDTaskStat.getTask queue2.Queue.[0] ).TaskType = BlockDeviceTaskType.ScsiTask )
+        Assert.StrictEqual( 1, queue2.Queue.Length )
+        Assert.StrictEqual( BlockDeviceTaskType.ScsiTask, ( BDTaskStat.getTask queue2.Queue.[0] ).TaskType )
         let wt = ( BDTaskStat.getTask queue2.Queue.[0] ) :?> ScsiTask
-        Assert.True(( ( wt :> IBlockDeviceTask ).ReceivedDataLength = 30u ))
+        Assert.StrictEqual( 30u, ( wt :> IBlockDeviceTask ).ReceivedDataLength )
         let pc_task = new PrivateCaller( wt )
         let resultpdu = pc_task.GetField( "m_Command" ) :?> SCSICommandPDU
-        Assert.True(( resultpdu.InitiatorTaskTag = itt_me.fromPrim 0xAABBCCDDu ))
+        Assert.StrictEqual( itt_me.fromPrim 0xAABBCCDDu, resultpdu.InitiatorTaskTag )
 
     [<Fact>]
     member this.AddNewScsiTaskToQueue_004() =
@@ -3238,15 +3236,15 @@ type BlockDeviceLU_Test () =
         let queue2 =
             pc.Invoke( "AddNewScsiTaskToQueue", source :> obj, scsiCmd :> obj, cdb :> obj, scsiData :> obj, queue1 ) :?> TaskSet
 
-        Assert.True(( queue2.Queue.Length = 1 ))
-        Assert.True( ( BDTaskStat.getTask queue2.Queue.[0] ).TaskType = BlockDeviceTaskType.InternalTask )
+        Assert.StrictEqual( 1, queue2.Queue.Length )
+        Assert.StrictEqual( BlockDeviceTaskType.InternalTask, ( BDTaskStat.getTask queue2.Queue.[0] ).TaskType )
         let wt = ( BDTaskStat.getTask queue2.Queue.[0] ) :?> SendErrorStatusTask
-        Assert.True(( ( wt :> IBlockDeviceTask ).ReceivedDataLength = 35u ))
+        Assert.StrictEqual( 35u, ( wt :> IBlockDeviceTask ).ReceivedDataLength )
         let pc_task = new PrivateCaller( wt )
         let status = pc_task.GetField( "m_StatCode" ) :?> ScsiCmdStatCd
-        Assert.True(( status = ScsiCmdStatCd.ACA_ACTIVE ))
+        Assert.StrictEqual( ScsiCmdStatCd.ACA_ACTIVE, status )
         let respCode = pc_task.GetField( "m_RespCode" ) :?> iScsiSvcRespCd
-        Assert.True(( respCode = iScsiSvcRespCd.COMMAND_COMPLETE ))
+        Assert.StrictEqual( iScsiSvcRespCd.COMMAND_COMPLETE, respCode )
 
     [<Fact>]
     member this.AddNewScsiTaskToQueue_005() =
@@ -3270,15 +3268,15 @@ type BlockDeviceLU_Test () =
         let queue2 =
             pc.Invoke( "AddNewScsiTaskToQueue", source :> obj, scsiCmd :> obj, cdb :> obj, scsiData :> obj, queue1 ) :?> TaskSet
 
-        Assert.True(( queue2.Queue.Length = 1 ))
-        Assert.True( ( BDTaskStat.getTask queue2.Queue.[0] ).TaskType = BlockDeviceTaskType.InternalTask )
+        Assert.StrictEqual( 1, queue2.Queue.Length )
+        Assert.StrictEqual( BlockDeviceTaskType.InternalTask, ( BDTaskStat.getTask queue2.Queue.[0] ).TaskType )
         let wt = ( BDTaskStat.getTask queue2.Queue.[0] ) :?> SendErrorStatusTask
-        Assert.True(( ( wt :> IBlockDeviceTask ).ReceivedDataLength = 25u ))
+        Assert.StrictEqual( 25u, ( wt :> IBlockDeviceTask ).ReceivedDataLength )
         let pc_task = new PrivateCaller( wt )
         let status = pc_task.GetField( "m_StatCode" ) :?> ScsiCmdStatCd
-        Assert.True(( status = ScsiCmdStatCd.ACA_ACTIVE ))
+        Assert.StrictEqual( ScsiCmdStatCd.ACA_ACTIVE, status )
         let respCode = pc_task.GetField( "m_RespCode" ) :?> iScsiSvcRespCd
-        Assert.True(( respCode = iScsiSvcRespCd.COMMAND_COMPLETE ))
+        Assert.StrictEqual( iScsiSvcRespCd.COMMAND_COMPLETE, respCode )
 
     [<Fact>]
     member this.AddNewScsiTaskToQueue_006() =
@@ -3303,15 +3301,15 @@ type BlockDeviceLU_Test () =
         let queue2 =
             pc.Invoke( "AddNewScsiTaskToQueue", source :> obj, scsiCmd :> obj, cdb :> obj, scsiData :> obj, queue1 ) :?> TaskSet
 
-        Assert.True(( queue2.Queue.Length = 1 ))
-        Assert.True( ( BDTaskStat.getTask queue2.Queue.[0] ).TaskType = BlockDeviceTaskType.InternalTask )
+        Assert.StrictEqual( 1, queue2.Queue.Length )
+        Assert.StrictEqual( BlockDeviceTaskType.InternalTask, ( BDTaskStat.getTask queue2.Queue.[0] ).TaskType )
         let wt = ( BDTaskStat.getTask queue2.Queue.[0] ) :?> SendErrorStatusTask
-        Assert.True(( ( wt :> IBlockDeviceTask ).ReceivedDataLength = 30u ))
+        Assert.StrictEqual( 30u, ( wt :> IBlockDeviceTask ).ReceivedDataLength )
         let pc_task = new PrivateCaller( wt )
         let status = pc_task.GetField( "m_StatCode" ) :?> ScsiCmdStatCd
-        Assert.True(( status = ScsiCmdStatCd.BUSY ))
+        Assert.StrictEqual( ScsiCmdStatCd.BUSY, status )
         let respCode = pc_task.GetField( "m_RespCode" ) :?> iScsiSvcRespCd
-        Assert.True(( respCode = iScsiSvcRespCd.COMMAND_COMPLETE ))
+        Assert.StrictEqual( iScsiSvcRespCd.COMMAND_COMPLETE, respCode )
 
     [<Fact>]
     member this.AddNewScsiTaskToQueue_007() =
@@ -3326,14 +3324,13 @@ type BlockDeviceLU_Test () =
             ACA = ValueNone;
         }
 
-        try
-            pc.Invoke( "AddNewScsiTaskToQueue", source :> obj, scsiCmd :> obj, cdb :> obj, scsiData :> obj, queue1 ) |> ignore
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            Assert.True(( x.Status = ScsiCmdStatCd.CHECK_CONDITION ))
-            Assert.True(( x.SenseKey = SenseKeyCd.ILLEGAL_REQUEST ))
-            Assert.True(( x.ASC = ASCCd.INVALID_MESSAGE_ERROR ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                pc.Invoke( "AddNewScsiTaskToQueue", source :> obj, scsiCmd :> obj, cdb :> obj, scsiData :> obj, queue1 ) |> ignore
+            )
+        Assert.StrictEqual( ScsiCmdStatCd.CHECK_CONDITION, x.Status )
+        Assert.StrictEqual( SenseKeyCd.ILLEGAL_REQUEST, x.SenseKey )
+        Assert.StrictEqual( ASCCd.INVALID_MESSAGE_ERROR, x.ASC )
 
     [<Fact>]
     member this.AddNewScsiTaskToQueue_008() =
@@ -3357,13 +3354,13 @@ type BlockDeviceLU_Test () =
         let queue2 =
             pc.Invoke( "AddNewScsiTaskToQueue", source :> obj, scsiCmd :> obj, cdb :> obj, scsiData :> obj, queue1 ) :?> TaskSet
 
-        Assert.True(( queue2.Queue.Length = 1 ))
-        Assert.True( ( BDTaskStat.getTask queue2.Queue.[0] ).TaskType = BlockDeviceTaskType.ScsiTask )
+        Assert.StrictEqual( 1, queue2.Queue.Length )
+        Assert.StrictEqual( BlockDeviceTaskType.ScsiTask, ( BDTaskStat.getTask queue2.Queue.[0] ).TaskType )
         let wt = ( BDTaskStat.getTask queue2.Queue.[0] ) :?> ScsiTask
-        Assert.True(( ( wt :> IBlockDeviceTask ).ReceivedDataLength = 30u ))
+        Assert.StrictEqual( 30u, ( wt :> IBlockDeviceTask ).ReceivedDataLength )
         let pc_task = new PrivateCaller( wt )
         let resultpdu = pc_task.GetField( "m_Command" ) :?> SCSICommandPDU
-        Assert.True(( resultpdu.InitiatorTaskTag = itt_me.fromPrim 0xAABBCCDDu ))
+        Assert.StrictEqual( itt_me.fromPrim 0xAABBCCDDu, resultpdu.InitiatorTaskTag )
 
     [<Fact>]
     member this.AddNewScsiTaskToQueue_009() =
@@ -3388,14 +3385,13 @@ type BlockDeviceLU_Test () =
         let cdb = { OperationCode = 0uy; Control = 0uy }
         let scsiData : SCSIDataOutPDU list = []
         
-        try
-            pc.Invoke( "AddNewScsiTaskToQueue", source :> obj, scsiCmd :> obj, cdb :> obj, scsiData :> obj, queue1 ) |> ignore
-            Assert.Fail __LINE__
-        with
-        | :? SCSIACAException as x ->
-            Assert.True(( x.Status = ScsiCmdStatCd.CHECK_CONDITION ))
-            Assert.True(( x.SenseKey = SenseKeyCd.ABORTED_COMMAND ))
-            Assert.True(( x.ASC = ASCCd.OVERLAPPED_COMMANDS_ATTEMPTED ))
+        let x =
+            Assert.Throws<SCSIACAException>( fun _ ->
+                pc.Invoke( "AddNewScsiTaskToQueue", source :> obj, scsiCmd :> obj, cdb :> obj, scsiData :> obj, queue1 ) |> ignore
+            )
+        Assert.StrictEqual( ScsiCmdStatCd.CHECK_CONDITION, x.Status )
+        Assert.StrictEqual( SenseKeyCd.ABORTED_COMMAND, x.SenseKey )
+        Assert.StrictEqual( ASCCd.OVERLAPPED_COMMANDS_ATTEMPTED, x.ASC )
 
     // If an ACA exception occurs in an internal task, the LU reset is performed.
     [<Fact>]
@@ -3412,7 +3408,7 @@ type BlockDeviceLU_Test () =
             cnt2 <- cnt2 + 1
         )
         sm.p_NotifyLUReset <- ( fun lun lu ->
-            Assert.True(( lun = lun_me.zero ))
+            Assert.StrictEqual( lun_me.zero, lun )
             cnt3 <- cnt3 + 1
         )
         let queue1 = {
@@ -3451,12 +3447,12 @@ type BlockDeviceLU_Test () =
             pc.Invoke( "EstablishNewACAStatus", source, exp, scsiCmd, 99u, true, BlockDeviceTaskType.ScsiTask, queue1 ) :?> TaskSet
 
         // send raised exception to the initiator
-        Assert.True(( queue2.Queue.Length = 1 ))
-        Assert.True( ( BDTaskStat.getTask queue2.Queue.[0] ).TaskType = BlockDeviceTaskType.InternalTask )
+        Assert.StrictEqual( 1, queue2.Queue.Length )
+        Assert.StrictEqual( BlockDeviceTaskType.InternalTask, ( BDTaskStat.getTask queue2.Queue.[0] ).TaskType )
         let wt = ( BDTaskStat.getTask queue2.Queue.[0] ) :?> SendErrorStatusTask
-        Assert.True(( ( wt :> IBlockDeviceTask ).ReceivedDataLength = 99u ))
+        Assert.StrictEqual( 99u, ( wt :> IBlockDeviceTask ).ReceivedDataLength )
         let pcwt = new PrivateCaller( wt )
-        Assert.True(( ( pcwt.GetField( "m_StatCode" ) :?> ScsiCmdStatCd ) = ScsiCmdStatCd.BUSY ))
+        Assert.StrictEqual( ScsiCmdStatCd.BUSY, ( pcwt.GetField( "m_StatCode" ) :?> ScsiCmdStatCd ) )
 
         w.Release() |> ignore
 
@@ -3515,20 +3511,20 @@ type BlockDeviceLU_Test () =
         let waca = queue2.ACA
         if expaca then
             Assert.True( waca.IsSome )
-            Assert.True( fst( waca.Value ) = source.I_TNexus )
+            Assert.StrictEqual( source.I_TNexus, fst( waca.Value ) )
             Assert.True( snd( waca.Value ) = exp )
         else
             Assert.True( waca.IsNone )
 
-        Assert.True(( queue2.Queue.Length = 1 ))
-        Assert.True( ( BDTaskStat.getTask queue2.Queue.[0] ).TaskType = BlockDeviceTaskType.InternalTask )
+        Assert.StrictEqual( 1, queue2.Queue.Length )
+        Assert.StrictEqual( BlockDeviceTaskType.InternalTask, ( BDTaskStat.getTask queue2.Queue.[0] ).TaskType )
         let wt = ( BDTaskStat.getTask queue2.Queue.[0] ) :?> SendErrorStatusTask
-        Assert.True(( ( wt :> IBlockDeviceTask ).ReceivedDataLength = 98u ))
+        Assert.StrictEqual( 98u, ( wt :> IBlockDeviceTask ).ReceivedDataLength )
         let pcwt = new PrivateCaller( wt )
-        Assert.True(( ( pcwt.GetField( "m_StatCode" ) :?> ScsiCmdStatCd ) = ScsiCmdStatCd.CHECK_CONDITION ))
+        Assert.StrictEqual( ScsiCmdStatCd.CHECK_CONDITION, ( pcwt.GetField( "m_StatCode" ) :?> ScsiCmdStatCd ) )
         let senseData = pcwt.GetField( "m_SenseData" ) :?> SenseData option
-        Assert.True(( senseData.Value.SenseKey = sensekey ))
-        Assert.True(( senseData.Value.ASC = asc ))
+        Assert.StrictEqual( sensekey, senseData.Value.SenseKey )
+        Assert.StrictEqual( asc, senseData.Value.ASC )
 
         w.Release() |> ignore
 
@@ -3594,30 +3590,30 @@ type BlockDeviceLU_Test () =
             // a new ACA is established or the existing ACA is cleared, depending on the value of NACA.
             if expaca then
                 Assert.True( waca.IsSome )
-                Assert.True( fst( waca.Value ) = source.I_TNexus )
+                Assert.StrictEqual( source.I_TNexus, fst( waca.Value ) )
                 Assert.True( snd( waca.Value ) = exp )
             else
                 Assert.True( waca.IsNone )
         else
             // If a Simple task is received while ACA is established, the task will end with TASK_ABORTED.
             // Since it is not a CHECK_CONDITION, it will not affect the existing ACA status.
-            Assert.True(( queue2.ACA = queue1.ACA ))
+            Assert.StrictEqual( queue2.ACA, queue1.ACA )
 
-        Assert.True(( queue2.Queue.Length = 1 ))
-        Assert.True( ( BDTaskStat.getTask queue2.Queue.[0] ).TaskType = BlockDeviceTaskType.InternalTask )
+        Assert.StrictEqual( 1, queue2.Queue.Length )
+        Assert.StrictEqual( BlockDeviceTaskType.InternalTask, ( BDTaskStat.getTask queue2.Queue.[0] ).TaskType )
         let wt = ( BDTaskStat.getTask queue2.Queue.[0] ) :?> SendErrorStatusTask
-        Assert.True(( ( wt :> IBlockDeviceTask ).ReceivedDataLength = 30u ))
+        Assert.StrictEqual( 30u, ( wt :> IBlockDeviceTask ).ReceivedDataLength )
         let pcwt = new PrivateCaller( wt )
 
         if taskAttr = TaskATTRCd.ACA_TASK then
-            Assert.True(( ( pcwt.GetField( "m_StatCode" ) :?> ScsiCmdStatCd ) = ScsiCmdStatCd.CHECK_CONDITION ))
+            Assert.StrictEqual( ScsiCmdStatCd.CHECK_CONDITION, pcwt.GetField( "m_StatCode" ) :?> ScsiCmdStatCd )
             let senseData = pcwt.GetField( "m_SenseData" ) :?> SenseData option
-            Assert.True(( senseData.Value.SenseKey = sensekey ))
-            Assert.True(( senseData.Value.ASC = asc ))
+            Assert.StrictEqual( sensekey, senseData.Value.SenseKey )
+            Assert.StrictEqual( asc, senseData.Value.ASC )
         else
             // If a Simple task is received while ACA is established, the task will end with TASK_ABORTED.
             // Since it is not a CHECK_CONDITION, it will not affect the existing ACA status.
-            Assert.True(( ( pcwt.GetField( "m_StatCode" ) :?> ScsiCmdStatCd ) = ScsiCmdStatCd.TASK_ABORTED ))
+            Assert.StrictEqual( ScsiCmdStatCd.TASK_ABORTED, pcwt.GetField( "m_StatCode" ) :?> ScsiCmdStatCd )
             let senseData = pcwt.GetField( "m_SenseData" ) :?> SenseData option
             Assert.True( senseData.IsNone )
 
@@ -3677,12 +3673,12 @@ type BlockDeviceLU_Test () =
         let waca = queue2.ACA
         Assert.True( waca.IsSome )
         Assert.True(( queue2.ACA = queue1.ACA ))
-        Assert.True(( queue2.Queue.Length = 1 ))
-        Assert.True( ( BDTaskStat.getTask queue2.Queue.[0] ).TaskType = BlockDeviceTaskType.InternalTask )
+        Assert.StrictEqual( 1, queue2.Queue.Length )
+        Assert.StrictEqual( BlockDeviceTaskType.InternalTask, ( BDTaskStat.getTask queue2.Queue.[0] ).TaskType )
         let wt = ( BDTaskStat.getTask queue2.Queue.[0] ) :?> SendErrorStatusTask
-        Assert.True(( ( wt :> IBlockDeviceTask ).ReceivedDataLength = 0u ))
+        Assert.StrictEqual( 0u, ( wt :> IBlockDeviceTask ).ReceivedDataLength )
         let pcwt = new PrivateCaller( wt )
-        Assert.True(( ( pcwt.GetField( "m_StatCode" ) :?> ScsiCmdStatCd ) = ScsiCmdStatCd.TASK_ABORTED ))
+        Assert.StrictEqual( ScsiCmdStatCd.TASK_ABORTED, ( pcwt.GetField( "m_StatCode" ) :?> ScsiCmdStatCd ) )
         let senseData = pcwt.GetField( "m_SenseData" ) :?> SenseData option
         Assert.True( senseData.IsNone )
         
@@ -3726,8 +3722,8 @@ type BlockDeviceLU_Test () =
         )
 
         Assert.True(( w.Wait 100000 ))
-        Assert.True(( cnt = 1 ))
-        Assert.True(( cnt2 = 1 ))
+        Assert.StrictEqual( 1, cnt )
+        Assert.StrictEqual( 1, cnt2 )
 
     [<Fact>]
     member this.RunSCSITask_002() =
@@ -3766,8 +3762,8 @@ type BlockDeviceLU_Test () =
         )
 
         Assert.True(( w.Wait 100000 ))
-        Assert.True(( cnt = 1 ))
-        Assert.True(( cnt2 = 1 ))
+        Assert.StrictEqual( 1, cnt )
+        Assert.StrictEqual( 1, cnt2 )
 
     [<Fact>]
     member this.RunSCSITask_003() =
@@ -3800,8 +3796,8 @@ type BlockDeviceLU_Test () =
         |> ignore
 
         ( source.ProtocolService :?> CProtocolService_Stub ).p_SendSCSIResponse <- ( fun _ _ _ _ resp stat _ _ _ _ ->
-            Assert.True(( resp = iScsiSvcRespCd.COMMAND_COMPLETE ))
-            Assert.True(( stat = ScsiCmdStatCd.CHECK_CONDITION ))
+            Assert.StrictEqual( iScsiSvcRespCd.COMMAND_COMPLETE, resp )
+            Assert.StrictEqual( ScsiCmdStatCd.CHECK_CONDITION, stat )
             cnt <- cnt + 1
             w1.Release() |> ignore
         )
@@ -3814,17 +3810,17 @@ type BlockDeviceLU_Test () =
             | TASK_STAT_Dormant( _ ) ->
                 Assert.Fail __LINE__
             | TASK_STAT_Running( x ) ->
-                Assert.True(( x.TaskType = BlockDeviceTaskType.InternalTask ))
+                Assert.StrictEqual( BlockDeviceTaskType.InternalTask, x.TaskType )
 
         )
 
         Assert.True(( w1.Wait 100000 ))
-        Assert.True(( cnt = 1 ))
+        Assert.StrictEqual( 1, cnt )
 
         let m_TaskSet = pc.GetField( "m_TaskSet" ) :?> TaskSet
         let waca = m_TaskSet.ACA
         Assert.True( waca.IsNone )
-        Assert.True(( ua.Count = 0 ))
+        Assert.StrictEqual( 0, ua.Count )
 
     [<Fact>]
     member this.RunSCSITask_004() =
@@ -3873,8 +3869,8 @@ type BlockDeviceLU_Test () =
         pc.SetField( "m_TaskSet", queue1 )
 
         ( source.ProtocolService :?> CProtocolService_Stub ).p_SendSCSIResponse <- ( fun _ _ _ _ resp stat _ _ _ _ ->
-            Assert.True(( resp = iScsiSvcRespCd.COMMAND_COMPLETE ))
-            Assert.True(( stat = ScsiCmdStatCd.CHECK_CONDITION ))
+            Assert.StrictEqual( iScsiSvcRespCd.COMMAND_COMPLETE, resp )
+            Assert.StrictEqual( ScsiCmdStatCd.CHECK_CONDITION, stat )
             cnt2 <- cnt2 + 1
             w2.Release() |> ignore
             w3.Wait()
@@ -3889,7 +3885,7 @@ type BlockDeviceLU_Test () =
                 | TASK_STAT_Dormant( _ ) ->
                     Assert.Fail __LINE__
                 | TASK_STAT_Running( x ) ->
-                    Assert.True(( x.TaskType = BlockDeviceTaskType.ScsiTask ))
+                    Assert.StrictEqual( BlockDeviceTaskType.ScsiTask, x.TaskType )
 
                 let queue2 = {
                     Queue = ImmutableArray<BDTaskStat>.Empty.Add( nextStat );
@@ -3900,11 +3896,11 @@ type BlockDeviceLU_Test () =
             )
 
             do! w1.WaitAsync()
-            Assert.True(( cnt1 = 1 ))
-            Assert.True(( cnt3 = 1 ))
+            Assert.StrictEqual( 1, cnt1 )
+            Assert.StrictEqual( 1, cnt3 )
 
             do! w2.WaitAsync()
-            Assert.True(( cnt2 = 1 ))
+            Assert.StrictEqual( 1, cnt2 )
 
             let m_TaskSet = pc.GetField( "m_TaskSet" ) :?> TaskSet
             let waca = m_TaskSet.ACA
@@ -3913,7 +3909,7 @@ type BlockDeviceLU_Test () =
             Assert.True(( m_TaskSet.Queue.Length > 0 ))
             match m_TaskSet.Queue.[0] with
             | BDTaskStat.TASK_STAT_Running( x ) ->
-                Assert.True(( x.TaskType = BlockDeviceTaskType.InternalTask ))
+                Assert.StrictEqual( BlockDeviceTaskType.InternalTask, x.TaskType )
             | _ ->
                 Assert.Fail __LINE__
 
@@ -3977,7 +3973,7 @@ type BlockDeviceLU_Test () =
             | TASK_STAT_Dormant( _ ) ->
                 Assert.Fail __LINE__
             | TASK_STAT_Running( x ) ->
-                Assert.True(( x.TaskType = BlockDeviceTaskType.ScsiTask ))
+                Assert.StrictEqual( BlockDeviceTaskType.ScsiTask, x.TaskType )
 
             let queue2 = {
                 Queue = ImmutableArray<BDTaskStat>.Empty.Add( nextStat );
@@ -3988,10 +3984,10 @@ type BlockDeviceLU_Test () =
         )
 
         Assert.True(( w1.Wait 100000 ))
-        Assert.True(( cnt1 = 1 ))
-        Assert.True(( cnt2 = 1 ))
-        Assert.True(( cnt3 = 1 ))
-        Assert.True(( cnt4 = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
+        Assert.StrictEqual( 1, cnt2 )
+        Assert.StrictEqual( 1, cnt3 )
+        Assert.StrictEqual( 1, cnt4 )
 
     [<Fact>]
     member this.RunSCSITask_006() =
@@ -4055,7 +4051,7 @@ type BlockDeviceLU_Test () =
             | TASK_STAT_Dormant( _ ) ->
                 Assert.Fail __LINE__
             | TASK_STAT_Running( x ) ->
-                Assert.True(( x.TaskType = BlockDeviceTaskType.InternalTask ))
+                Assert.StrictEqual( BlockDeviceTaskType.InternalTask, x.TaskType )
 
             let queue2 = {
                 Queue = ImmutableArray<BDTaskStat>.Empty.Add( nextStat );
@@ -4066,10 +4062,10 @@ type BlockDeviceLU_Test () =
         )
 
         Assert.True(( w1.Wait 100000 ))
-        Assert.True(( cnt1 = 1 ))
-        Assert.True(( cnt2 = 1 ))
-        Assert.True(( cnt3 = 1 ))
-        Assert.True(( cnt4 = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
+        Assert.StrictEqual( 1, cnt2 )
+        Assert.StrictEqual( 1, cnt3 )
+        Assert.StrictEqual( 1, cnt4 )
 
     [<Fact>]
     member this.RunSCSITask_007() =
@@ -4147,9 +4143,9 @@ type BlockDeviceLU_Test () =
         )
 
         Assert.True(( w1.Wait 100000 ))
-        Assert.True(( cnt1 = 1 ))
-        Assert.True(( cnt2 = 1 ))
-        Assert.True(( cnt3 = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
+        Assert.StrictEqual( 1, cnt2 )
+        Assert.StrictEqual( 1, cnt3 )
 
         let mutable wcnt = 0
         while m_TaskSetQueue.RunWaitCount > 0u && wcnt < 100 do
@@ -4157,7 +4153,7 @@ type BlockDeviceLU_Test () =
         Assert.True(( wcnt < 100 ))
 
         let m_TaskSet = pc.GetField( "m_TaskSet" ) :?> TaskSet
-        Assert.True(( m_TaskSet.Queue.Length = 0 ))
+        Assert.Empty m_TaskSet.Queue
 
     [<Fact>]
     member this.RunSCSITask_008() =
@@ -4236,9 +4232,9 @@ type BlockDeviceLU_Test () =
         Assert.True(( wcnt < 100 ))
 
         let m_TaskSet = pc.GetField( "m_TaskSet" ) :?> TaskSet
-        Assert.True(( m_TaskSet.Queue.Length = 16 ))
-        Assert.True(( cnt1 = 1 ))
-        Assert.True(( cnt2 = 1 ))
+        Assert.StrictEqual( 16, m_TaskSet.Queue.Length )
+        Assert.StrictEqual( 1, cnt1 )
+        Assert.StrictEqual( 1, cnt2 )
 
     [<Fact>]
     member this.RunSCSITask_009() =
@@ -4298,7 +4294,7 @@ type BlockDeviceLU_Test () =
             | TASK_STAT_Dormant( _ ) ->
                 Assert.Fail __LINE__
             | TASK_STAT_Running( x ) ->
-                Assert.True(( x.TaskType = BlockDeviceTaskType.ScsiTask ))
+                Assert.StrictEqual( BlockDeviceTaskType.ScsiTask, x.TaskType )
 
             let queue1 = {
                 Queue = ImmutableArray<BDTaskStat>.Empty.Add( nextStat );
@@ -4315,9 +4311,9 @@ type BlockDeviceLU_Test () =
         Assert.True(( wcnt < 1000 ))
 
         let m_TaskSet = pc.GetField( "m_TaskSet" ) :?> TaskSet
-        Assert.True(( m_TaskSet.Queue.Length = 0 ))
-        Assert.True(( cnt1 = 10000 ))
-        Assert.True(( cnt2 = 10001 ))
+        Assert.Empty m_TaskSet.Queue
+        Assert.StrictEqual( 10000, cnt1 )
+        Assert.StrictEqual( 10001, cnt2 )
 
     [<Fact>]
     member this.StartExecutableSCSITasks_001() =
@@ -4337,7 +4333,7 @@ type BlockDeviceLU_Test () =
 
         m_TaskSetQueue.Enqueue( fun () ->
             let queue2 =  pc.Invoke( "StartExecutableSCSITasks", queue1 ) :?> TaskSet
-            Assert.True(( queue2.Queue.Length = 0 ))
+            Assert.Empty queue2.Queue
             let waca = queue2.ACA
             Assert.True(( waca.IsSome ))
             pc.SetField( "m_TaskSet", queue2 )
@@ -4381,17 +4377,17 @@ type BlockDeviceLU_Test () =
 
         m_TaskSetQueue.Enqueue( fun () ->
             let queue2 = pc.Invoke( "StartExecutableSCSITasks", queue1 ) :?> TaskSet
-            Assert.True(( queue2.Queue.Length = 1 ))
+            Assert.StrictEqual( 1, queue2.Queue.Length )
             match queue2.Queue.[0] with
             | TASK_STAT_Dormant( _ ) ->
                 Assert.Fail __LINE__
             | TASK_STAT_Running( x ) ->
-                Assert.True(( x.TaskType = BlockDeviceTaskType.InternalTask ))
+                Assert.StrictEqual( BlockDeviceTaskType.InternalTask, x.TaskType )
             pc.SetField( "m_TaskSet", queue2 )
         )
 
         w.Wait()
-        Assert.True(( cnt1 = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
 
 
     [<Fact>]
@@ -4430,17 +4426,17 @@ type BlockDeviceLU_Test () =
 
         m_TaskSetQueue.Enqueue( fun () ->
             let queue2 = pc.Invoke( "StartExecutableSCSITasks", queue1 ) :?> TaskSet
-            Assert.True(( queue2.Queue.Length = 1 ))
+            Assert.StrictEqual( 1, queue2.Queue.Length )
             match queue2.Queue.[0] with
             | TASK_STAT_Dormant( _ ) ->
                 Assert.Fail __LINE__
             | TASK_STAT_Running( x ) ->
-                Assert.True(( x.TaskType = BlockDeviceTaskType.ScsiTask ))
+                Assert.StrictEqual( BlockDeviceTaskType.ScsiTask, x.TaskType )
             pc.SetField( "m_TaskSet", queue2 )
         )
 
         w.Wait()
-        Assert.True(( cnt1 = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
 
 
     [<Fact>]
@@ -4509,18 +4505,18 @@ type BlockDeviceLU_Test () =
 
         m_TaskSetQueue.Enqueue( fun () ->
             let queue2 = pc.Invoke( "StartExecutableSCSITasks", queue1 ) :?> TaskSet
-            Assert.True(( queue2.Queue.Length = 16 ))
+            Assert.StrictEqual( 16, queue2.Queue.Length )
             for i = 2 to 15 do
                 match queue2.Queue.[i] with
                 | TASK_STAT_Dormant( _ ) ->
                     Assert.Fail __LINE__
                 | TASK_STAT_Running( x ) ->
-                    Assert.True(( x.TaskType = BlockDeviceTaskType.InternalTask ))
+                    Assert.StrictEqual( BlockDeviceTaskType.InternalTask, x.TaskType )
             pc.SetField( "m_TaskSet", queue2 )
         )
 
         w.Wait()
-        Assert.True(( cnt1 = 14 ))
+        Assert.StrictEqual( 14, cnt1 )
 
         let mutable wcnt = 0
         while m_TaskSetQueue.RunWaitCount > 0u && wcnt < 100 do
@@ -4600,13 +4596,13 @@ type BlockDeviceLU_Test () =
         m_TaskSetQueue.Enqueue( fun () ->
             let queue2 = pc.Invoke( "StartExecutableSCSITasks", queue1 ) :?> TaskSet
 
-            Assert.True(( queue2.Queue.Length = 16 ))
+            Assert.StrictEqual( 16, queue2.Queue.Length )
             for i = 2 to 15 do
                 match queue2.Queue.[i] with
                 | TASK_STAT_Dormant( _ ) ->
                     Assert.Fail __LINE__
                 | TASK_STAT_Running( x ) ->
-                    Assert.True(( x.TaskType = BlockDeviceTaskType.ScsiTask ))
+                    Assert.StrictEqual( BlockDeviceTaskType.ScsiTask, x.TaskType )
             pc.SetField( "m_TaskSet", queue2 )
         )
 
@@ -4679,7 +4675,7 @@ type BlockDeviceLU_Test () =
         )
 
         w.Wait()
-        Assert.True(( cnt1 = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
 
     [<Fact>]
     member this.StartExecutableSCSITasks_007() =
@@ -4738,7 +4734,7 @@ type BlockDeviceLU_Test () =
         )
 
         w.Wait()
-        Assert.True(( cnt1 = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
 
     [<Fact>]
     member this.StartExecutableSCSITasks_008() =
@@ -4797,7 +4793,7 @@ type BlockDeviceLU_Test () =
         )
 
         w.Wait()
-        Assert.True(( cnt1 = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
 
     [<Fact>]
     member this.StartExecutableSCSITasks_009() =
@@ -4856,7 +4852,7 @@ type BlockDeviceLU_Test () =
         )
 
         w.Wait()
-        Assert.True(( cnt1 = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
 
     [<Fact>]
     member this.StartExecutableSCSITasks_010() =
@@ -4869,7 +4865,7 @@ type BlockDeviceLU_Test () =
         pc.SetField( "m_TaskSet", queue1 )
         let queue2 =
             pc.Invoke( "StartExecutableSCSITasks", queue1 ) :?> TaskSet
-        Assert.True(( queue2.Queue.Length = 0 ))
+        Assert.Empty queue2.Queue
 
     [<Theory>]
     [<InlineData( TaskATTRCd.TAGLESS_TASK )>]
@@ -4913,7 +4909,7 @@ type BlockDeviceLU_Test () =
         )
 
         w.Wait()
-        Assert.True(( cnt1 = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
 
         let mutable wcnt = 0
         while m_TaskSetQueue.RunWaitCount > 0u && wcnt < 100 do
@@ -4921,7 +4917,7 @@ type BlockDeviceLU_Test () =
         Assert.True(( wcnt < 100 ))
 
         let m_TaskSet = pc.GetField( "m_TaskSet" ) :?> TaskSet
-        Assert.True(( m_TaskSet.Queue.Length = 0 ))
+        Assert.Empty m_TaskSet.Queue
         
     [<Fact>]
     member this.StartExecutableSCSITasks_012() =
@@ -4958,7 +4954,7 @@ type BlockDeviceLU_Test () =
         )
 
         w.Wait()
-        Assert.True(( cnt1 = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
 
         let mutable wcnt = 0
         while m_TaskSetQueue.RunWaitCount > 0u && wcnt < 100 do
@@ -4966,7 +4962,7 @@ type BlockDeviceLU_Test () =
         Assert.True(( wcnt < 100 ))
 
         let m_TaskSet = pc.GetField( "m_TaskSet" ) :?> TaskSet
-        Assert.True(( m_TaskSet.Queue.Length = 0 ))
+        Assert.Empty m_TaskSet.Queue
 
     [<Theory>]
     [<InlineData(   0, TaskATTRCd.TAGLESS_TASK,       TaskATTRCd.TAGLESS_TASK,      TaskATTRCd.TAGLESS_TASK,      true,  true,  true )>]
@@ -5239,15 +5235,15 @@ type BlockDeviceLU_Test () =
 
         if task1flg then
             w1.Wait()
-            Assert.True(( cnt1 = 1 ))
+            Assert.StrictEqual( 1, cnt1 )
 
         if task2flg then
             w2.Wait()
-            Assert.True(( cnt2 = 1 ))
+            Assert.StrictEqual( 1, cnt2 )
 
         if task3flg then
             w3.Wait()
-            Assert.True(( cnt3 = 1 ))
+            Assert.StrictEqual( 1, cnt3 )
 
         let widx =
             ( if task1flg then 0 else 1 ) +
@@ -5260,7 +5256,7 @@ type BlockDeviceLU_Test () =
         Assert.True(( wcnt < 100 ))
 
         let m_TaskSet = pc.GetField( "m_TaskSet" ) :?> TaskSet
-        Assert.True(( m_TaskSet.Queue.Length = widx ))
+        Assert.StrictEqual( widx, m_TaskSet.Queue.Length )
 
     [<Theory>]
     [<InlineData(   0, TaskATTRCd.TAGLESS_TASK,       TaskATTRCd.TAGLESS_TASK,      TaskATTRCd.TAGLESS_TASK,      true,  true )>]
@@ -5506,11 +5502,11 @@ type BlockDeviceLU_Test () =
 
         if task2flg then
             w2.Wait()
-            Assert.True(( cnt2 = 1 ))
+            Assert.StrictEqual( 1, cnt2 )
 
         if task3flg then
             w3.Wait()
-            Assert.True(( cnt3 = 1 ))
+            Assert.StrictEqual( 1, cnt3 )
 
         let widx =
             ( if task2flg then 0 else 1 ) +
@@ -5522,7 +5518,7 @@ type BlockDeviceLU_Test () =
         Assert.True(( wcnt < 100 ))
 
         let m_TaskSet = pc.GetField( "m_TaskSet" ) :?> TaskSet
-        Assert.True(( m_TaskSet.Queue.Length = widx ))
+        Assert.StrictEqual( widx, m_TaskSet.Queue.Length )
 
     [<Theory>]
     [<InlineData(   0, TaskATTRCd.TAGLESS_TASK,       TaskATTRCd.TAGLESS_TASK,      TaskATTRCd.TAGLESS_TASK,      true,  true,  true )>]
@@ -5858,22 +5854,22 @@ type BlockDeviceLU_Test () =
 
         if task1flg then
             w1.Wait()
-            Assert.True(( cnt1 = 1 ))
+            Assert.StrictEqual( 1, cnt1 )
 
         if task2flg then
             w2.Wait()
-            Assert.True(( cnt2 = 1 ))
+            Assert.StrictEqual( 1, cnt2 )
 
         if task3flg then
             w3.Wait()
-            Assert.True(( cnt3 = 1 ))
+            Assert.StrictEqual( 1, cnt3 )
 
         w_int_1.Wait()
         w_int_2.Wait()
         w_int_3.Wait()
-        Assert.True(( cnt_int_1 = 1 ))
-        Assert.True(( cnt_int_2 = 1 ))
-        Assert.True(( cnt_int_3 = 1 ))
+        Assert.StrictEqual( 1, cnt_int_1 )
+        Assert.StrictEqual( 1, cnt_int_2 )
+        Assert.StrictEqual( 1, cnt_int_3 )
 
         let widx =
             ( if task1flg then 0 else 1 ) +
@@ -5886,7 +5882,7 @@ type BlockDeviceLU_Test () =
         Assert.True(( wcnt < 100 ))
 
         let m_TaskSet = pc.GetField( "m_TaskSet" ) :?> TaskSet
-        Assert.True(( m_TaskSet.Queue.Length = widx ))
+        Assert.StrictEqual( widx, m_TaskSet.Queue.Length )
 
     [<Fact>]
     member this.StartExecutableSCSITasks_016() =
@@ -5935,7 +5931,7 @@ type BlockDeviceLU_Test () =
         )
 
         w1.Wait()
-        Assert.True(( cnt1 = 16 ))
+        Assert.StrictEqual( 16, cnt1 )
 
         let mutable wcnt = 0
         while m_TaskSetQueue.RunWaitCount > 0u && wcnt < 100 do
@@ -5943,7 +5939,7 @@ type BlockDeviceLU_Test () =
         Assert.True(( wcnt < 100 ))
 
         let m_TaskSet = pc.GetField( "m_TaskSet" ) :?> TaskSet
-        Assert.True(( m_TaskSet.Queue.Length = 0 ))
+        Assert.Empty m_TaskSet.Queue
             
     [<Theory>]
     [<InlineData( TaskATTRCd.TAGLESS_TASK )>]
@@ -5997,7 +5993,7 @@ type BlockDeviceLU_Test () =
         )
 
         w1.Wait()
-        Assert.True(( cnt1 = 16 ))
+        Assert.StrictEqual( 16, cnt1 )
 
         let mutable wcnt = 0
         while m_TaskSetQueue.RunWaitCount > 0u && wcnt < 100 do
@@ -6005,7 +6001,7 @@ type BlockDeviceLU_Test () =
         Assert.True(( wcnt < 100 ))
 
         let m_TaskSet = pc.GetField( "m_TaskSet" ) :?> TaskSet
-        Assert.True(( m_TaskSet.Queue.Length = 0 ))
+        Assert.Empty m_TaskSet.Queue
 
     [<Fact>]
     member this.StartExecutableSCSITasks_018() =
@@ -6069,7 +6065,7 @@ type BlockDeviceLU_Test () =
         )
 
         w1.Wait()
-        Assert.True(( cnt1 = 16 ))
+        Assert.StrictEqual( 16, cnt1 )
 
         let mutable wcnt = 0
         while m_TaskSetQueue.RunWaitCount > 0u && wcnt < 100 do
@@ -6077,7 +6073,7 @@ type BlockDeviceLU_Test () =
         Assert.True(( wcnt < 100 ))
 
         let m_TaskSet = pc.GetField( "m_TaskSet" ) :?> TaskSet
-        Assert.True(( m_TaskSet.Queue.Length = 0 ))
+        Assert.Empty m_TaskSet.Queue
 
     [<Fact>]
     member this.SCSICommand_001() =
@@ -6105,8 +6101,8 @@ type BlockDeviceLU_Test () =
         let mutable cnt = 0
 
         ( source.ProtocolService :?> CProtocolService_Stub ).p_SendSCSIResponse <- ( fun _ _ _ _ resp stat senseData _ _ _ ->
-            Assert.True(( resp = iScsiSvcRespCd.COMMAND_COMPLETE ))
-            Assert.True(( stat = ScsiCmdStatCd.CHECK_CONDITION ))
+            Assert.StrictEqual( iScsiSvcRespCd.COMMAND_COMPLETE, resp )
+            Assert.StrictEqual( ScsiCmdStatCd.CHECK_CONDITION, stat )
             Assert.True(( senseData.Length > 0 ))
             cnt <- cnt + 1
             w.Release() |> ignore
@@ -6119,7 +6115,7 @@ type BlockDeviceLU_Test () =
         ( lu :> ILU ).SCSICommand source scsicmd scsidata
 
         w.Wait()
-        Assert.True(( cnt = 1 ))
+        Assert.StrictEqual( 1, cnt )
 
     [<Fact>]
     member this.SCSICommand_003() =
@@ -6166,8 +6162,8 @@ type BlockDeviceLU_Test () =
         ( lu :> ILU ).SCSICommand source scsicmd scsidata
 
         w.Wait()
-        Assert.True(( cnt2 = 1 ))
-        Assert.True(( cnt3 = 1 ))
+        Assert.StrictEqual( 1, cnt2 )
+        Assert.StrictEqual( 1, cnt3 )
 
     [<Fact>]
     member this.SCSICommand_004() =
@@ -6183,8 +6179,8 @@ type BlockDeviceLU_Test () =
         let mutable cnt2 = 0
 
         ( source.ProtocolService :?> CProtocolService_Stub ).p_SendSCSIResponse <- ( fun _ _ _ _ resp stat senseData resData _ _ ->
-            Assert.True(( resp = iScsiSvcRespCd.COMMAND_COMPLETE ))
-            Assert.True(( stat = ScsiCmdStatCd.GOOD ))
+            Assert.StrictEqual( iScsiSvcRespCd.COMMAND_COMPLETE, resp )
+            Assert.StrictEqual( ScsiCmdStatCd.GOOD, stat )
             cnt1 <- cnt1 + 1
             w.Release() |> ignore
         )
@@ -6197,8 +6193,8 @@ type BlockDeviceLU_Test () =
         ( lu :> ILU ).SCSICommand source scsicmd scsidata
 
         w.Wait()
-        Assert.True(( cnt1 = 1 ))
-        Assert.True(( cnt2 = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
+        Assert.StrictEqual( 1, cnt2 )
 
     [<Fact>]
     member this.SCSICommand_005() =
@@ -6213,8 +6209,8 @@ type BlockDeviceLU_Test () =
         let mutable cnt1 = 0
 
         ( source.ProtocolService :?> CProtocolService_Stub ).p_SendSCSIResponse <- ( fun _ _ _ _ resp stat senseData resData _ _ ->
-            Assert.True(( resp = iScsiSvcRespCd.COMMAND_COMPLETE ))
-            Assert.True(( stat = ScsiCmdStatCd.CHECK_CONDITION ))
+            Assert.StrictEqual( iScsiSvcRespCd.COMMAND_COMPLETE, resp )
+            Assert.StrictEqual( ScsiCmdStatCd.CHECK_CONDITION, stat )
             cnt1 <- cnt1 + 1
             w.Release() |> ignore
         )
@@ -6222,13 +6218,13 @@ type BlockDeviceLU_Test () =
         ( lu :> ILU ).SCSICommand source scsicmd scsidata
 
         w.Wait()
-        Assert.True(( cnt1 = 1 ))
+        Assert.StrictEqual( 1, cnt1 )
 
 
     [<Fact>]
     member this.TaskDescStrings_001() =
         let _, _, lu = this.createBlockDevice()
-        Assert.True(( ( lu :> ILU ).TaskDescStrings = [||] ))
+        Assert.Empty( ( lu :> ILU ).TaskDescStrings )
 
     [<Fact>]
     member this.TaskDescStrings_002() =
@@ -6253,15 +6249,15 @@ type BlockDeviceLU_Test () =
         }
         pc.SetField( "m_TaskSet", queue1 )
         let t = ( lu :> ILU ).TaskDescStrings
-        Assert.True(( t.Length = 2 ))
-        Assert.True(( t.[0] = struct( "Dormant", "task1" ) ))
-        Assert.True(( t.[1] = struct( "Running", "task2" ) ))
+        Assert.StrictEqual( 2, t.Length )
+        Assert.StrictEqual( struct( "Dormant", "task1" ), t.[0] )
+        Assert.StrictEqual( struct( "Running", "task2" ), t.[1] )
         
 
     [<Fact>]
     member this.GetTaskQueueUsage_001() =
         let media, sm, lu = this.createBlockDevice()
-        Assert.True(( 0 = ( lu :> ILU ).GetTaskQueueUsage( tsih_me.fromPrim 0us ) ))
+        Assert.StrictEqual( 0, ( lu :> ILU ).GetTaskQueueUsage( tsih_me.fromPrim 0us ) )
 
     [<Fact>]
     member this.GetTaskQueueUsage_002() =
@@ -6286,6 +6282,6 @@ type BlockDeviceLU_Test () =
             ACA = ValueNone;
         }
         pc.SetField( "m_TaskSet", queue1 )
-        Assert.True(( 1 = ( lu :> ILU ).GetTaskQueueUsage( tsih_me.fromPrim 0us ) ))
-        Assert.True(( 1 = ( lu :> ILU ).GetTaskQueueUsage( tsih_me.fromPrim 1us ) ))
-        Assert.True(( 0 = ( lu :> ILU ).GetTaskQueueUsage( tsih_me.fromPrim 2us ) ))
+        Assert.StrictEqual( 1, ( lu :> ILU ).GetTaskQueueUsage( tsih_me.fromPrim 0us ) )
+        Assert.StrictEqual( 1, ( lu :> ILU ).GetTaskQueueUsage( tsih_me.fromPrim 1us ) )
+        Assert.StrictEqual( 0, ( lu :> ILU ).GetTaskQueueUsage( tsih_me.fromPrim 2us ) )

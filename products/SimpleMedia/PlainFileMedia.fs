@@ -287,7 +287,9 @@ type PlainFileMedia
 
         // ------------------------------------------------------------------------
         // Get block count
-        override _.BlockCount = uint64( m_FileSize ) / m_BlockSize
+        override _.BlockCount =
+            // Any portion that does not constitute a full block is discarded.
+            m_FileSize / m_BlockSize |> blkcnt_me.ofUInt64
 
         // ------------------------------------------------------------------------
         // Get block size

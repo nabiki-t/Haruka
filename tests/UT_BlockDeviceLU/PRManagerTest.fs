@@ -160,7 +160,7 @@ type PRManager_Test1 () =
     static member defaultTaskObj ( cdb : ICDB ) ( pm : PRManager ) =
         let media = CMedia_Stub(
             p_GetBlockSize = ( fun () -> Blocksize.BS_4096 ),
-            p_GetBlockCount = ( fun _ -> 512UL )
+            p_GetBlockCount = ( fun _ -> blkcnt_me.ofUInt64 512UL )
         )
         new ScsiTask(
             new CStatus_Stub(),
@@ -208,10 +208,10 @@ type PRManager_Test1 () =
         let fname = Functions.AppendPathName pDirName "LoadPRFile_001.txt"
         GlbFunc.DeleteFile fname
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
-        Assert.True(( r.m_Type = PR_TYPE.NO_RESERVATION ))
-        Assert.True(( r.m_Holder.IsNone ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 0 ))
+        Assert.StrictEqual( PR_TYPE.NO_RESERVATION, r.m_Type )
+        Assert.True r.m_Holder.IsNone
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.Empty r.m_Registrations
 
         GlbFunc.DeleteDir pDirName
 
@@ -222,10 +222,10 @@ type PRManager_Test1 () =
 
         File.WriteAllText( fname, "" )
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
-        Assert.True(( r.m_Type = PR_TYPE.NO_RESERVATION ))
-        Assert.True(( r.m_Holder.IsNone ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 0 ))
+        Assert.StrictEqual( PR_TYPE.NO_RESERVATION, r.m_Type )
+        Assert.True r.m_Holder.IsNone
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.Empty r.m_Registrations
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -243,10 +243,10 @@ type PRManager_Test1 () =
             |]
             fname
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
-        Assert.True(( r.m_Type = PR_TYPE.NO_RESERVATION ))
-        Assert.True(( r.m_Holder.IsNone ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 0 ))
+        Assert.StrictEqual( PR_TYPE.NO_RESERVATION, r.m_Type )
+        Assert.True r.m_Holder.IsNone
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.Empty r.m_Registrations
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -258,10 +258,10 @@ type PRManager_Test1 () =
 
         GlbFunc.writeDefaultPRFile NO_RESERVATION Array.empty fname
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
-        Assert.True(( r.m_Type = PR_TYPE.NO_RESERVATION ))
-        Assert.True(( r.m_Holder.IsNone ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 0 ))
+        Assert.StrictEqual( PR_TYPE.NO_RESERVATION, r.m_Type )
+        Assert.True r.m_Holder.IsNone
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.Empty r.m_Registrations
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -278,12 +278,12 @@ type PRManager_Test1 () =
             |]
             fname
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
-        Assert.True(( r.m_Type = PR_TYPE.NO_RESERVATION ))
-        Assert.True(( r.m_Holder.IsNone ))
-        Assert.True(( r.m_PRGeneration = 0u ))
-        Assert.True(( r.m_Registrations.Count = 1 ))
+        Assert.StrictEqual( PR_TYPE.NO_RESERVATION, r.m_Type )
+        Assert.True r.m_Holder.IsNone
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.StrictEqual( 1, r.m_Registrations.Count )
         let itn = new ITNexus( "initiator001", isid_me.fromElem ( 1uy <<< 6 ) 2uy 3us 4uy 5us, "target001", tpgt_me.fromPrim 6us )
-        Assert.True(( r.m_Registrations.Item( itn ) = resvkey_me.fromPrim 7UL ))
+        Assert.StrictEqual( resvkey_me.fromPrim 7UL, r.m_Registrations.Item( itn ) )
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -301,14 +301,14 @@ type PRManager_Test1 () =
             |]
             fname
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
-        Assert.True(( r.m_Type = PR_TYPE.NO_RESERVATION ))
-        Assert.True(( r.m_Holder.IsNone ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 2 ))
+        Assert.StrictEqual( PR_TYPE.NO_RESERVATION, r.m_Type )
+        Assert.True r.m_Holder.IsNone
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.StrictEqual( 2, r.m_Registrations.Count )
         let itn1 = new ITNexus( "initiator001", isid_me.fromElem ( 1uy <<< 6 ) 2uy 3us 4uy 5us, "target001", tpgt_me.fromPrim 6us )
         let itn2 = new ITNexus( "initiator002", isid_me.fromElem ( 3uy <<< 6 ) 63uy 65535us 255uy 65535us, "target002", tpgt_me.fromPrim 65535us )
-        Assert.True(( r.m_Registrations.Item( itn1 ) = resvkey_me.fromPrim 7UL ))
-        Assert.True(( r.m_Registrations.Item( itn2 ) = resvkey_me.fromPrim 70UL ))
+        Assert.StrictEqual( resvkey_me.fromPrim 7UL, r.m_Registrations.Item( itn1 ) )
+        Assert.StrictEqual( resvkey_me.fromPrim 70UL, r.m_Registrations.Item( itn2 ) )
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -326,10 +326,10 @@ type PRManager_Test1 () =
             |]
             fname
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
-        Assert.True(( r.m_Type = PR_TYPE.NO_RESERVATION ))
-        Assert.True(( r.m_Holder.IsNone ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 0 ))
+        Assert.StrictEqual( PR_TYPE.NO_RESERVATION, r.m_Type )
+        Assert.True r.m_Holder.IsNone
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.Empty r.m_Registrations
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -341,10 +341,10 @@ type PRManager_Test1 () =
         
         GlbFunc.writeDefaultPRFile WRITE_EXCLUSIVE Array.empty fname
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
-        Assert.True(( r.m_Type = PR_TYPE.NO_RESERVATION ))
-        Assert.True(( r.m_Holder.IsNone ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 0 ))
+        Assert.StrictEqual( PR_TYPE.NO_RESERVATION, r.m_Type )
+        Assert.True r.m_Holder.IsNone
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.Empty r.m_Registrations
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -362,10 +362,10 @@ type PRManager_Test1 () =
             |]
             fname
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
-        Assert.True(( r.m_Type = PR_TYPE.NO_RESERVATION ))
-        Assert.True(( r.m_Holder.IsNone ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 0 ))
+        Assert.StrictEqual( PR_TYPE.NO_RESERVATION, r.m_Type )
+        Assert.True r.m_Holder.IsNone
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.Empty r.m_Registrations
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -384,12 +384,12 @@ type PRManager_Test1 () =
             fname
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
         let itn = new ITNexus( "initiator001", isid_me.fromElem ( 1uy <<< 6 ) 2uy 3us 4uy 5us, "target001", tpgt_me.fromPrim 6us )
-        Assert.True(( r.m_Type = PR_TYPE.WRITE_EXCLUSIVE ))
-        Assert.True(( r.m_Holder.IsSome ))
-        Assert.True(( r.m_Holder.Value = itn ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 1 ))
-        Assert.True(( r.m_Registrations.Item( itn ) = resvkey_me.fromPrim 7UL ))
+        Assert.StrictEqual( PR_TYPE.WRITE_EXCLUSIVE, r.m_Type )
+        Assert.True r.m_Holder.IsSome
+        Assert.StrictEqual( itn, r.m_Holder.Value )
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.StrictEqual( 1, r.m_Registrations.Count )
+        Assert.StrictEqual( resvkey_me.fromPrim 7UL, r.m_Registrations.Item( itn ) )
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -409,13 +409,13 @@ type PRManager_Test1 () =
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
         let itn1 = new ITNexus( "initiator001", isid_me.fromElem ( 1uy <<< 6 ) 2uy 3us 4uy 5us, "target001", tpgt_me.fromPrim 6us )
         let itn2 = new ITNexus( "initiator002", isid_me.fromElem ( 3uy <<< 6 ) 63uy 65535us 255uy 65535us, "target002", tpgt_me.fromPrim 65535us )
-        Assert.True(( r.m_Type = PR_TYPE.WRITE_EXCLUSIVE ))
-        Assert.True(( r.m_Holder.IsSome ))
-        Assert.True(( r.m_Holder.Value = itn1 ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 2 ))
-        Assert.True(( r.m_Registrations.Item( itn1 ) = resvkey_me.fromPrim 7UL ))
-        Assert.True(( r.m_Registrations.Item( itn2 ) = resvkey_me.fromPrim 70UL ))
+        Assert.StrictEqual( PR_TYPE.WRITE_EXCLUSIVE, r.m_Type )
+        Assert.True r.m_Holder.IsSome
+        Assert.StrictEqual( itn1, r.m_Holder.Value )
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.StrictEqual( 2, r.m_Registrations.Count )
+        Assert.StrictEqual( resvkey_me.fromPrim 7UL, r.m_Registrations.Item( itn1 ) )
+        Assert.StrictEqual( resvkey_me.fromPrim 70UL, r.m_Registrations.Item( itn2 ) )
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -433,10 +433,10 @@ type PRManager_Test1 () =
             |]
             fname
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
-        Assert.True(( r.m_Type = PR_TYPE.NO_RESERVATION ))
-        Assert.True(( r.m_Holder.IsNone ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 0 ))
+        Assert.StrictEqual( PR_TYPE.NO_RESERVATION, r.m_Type )
+        Assert.True r.m_Holder.IsNone
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.Empty r.m_Registrations
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -458,10 +458,10 @@ type PRManager_Test1 () =
             </Haruka>
         " )
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
-        Assert.True(( r.m_Type = PR_TYPE.NO_RESERVATION ))
-        Assert.True(( r.m_Holder.IsNone ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 0 ))
+        Assert.StrictEqual( PR_TYPE.NO_RESERVATION, r.m_Type )
+        Assert.True r.m_Holder.IsNone
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.Empty r.m_Registrations
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -478,10 +478,10 @@ type PRManager_Test1 () =
             |]
             fname
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
-        Assert.True(( r.m_Type = PR_TYPE.NO_RESERVATION ))
-        Assert.True(( r.m_Holder.IsNone ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 0 ))
+        Assert.StrictEqual( PR_TYPE.NO_RESERVATION, r.m_Type )
+        Assert.True r.m_Holder.IsNone
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.Empty r.m_Registrations
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -499,12 +499,12 @@ type PRManager_Test1 () =
             fname
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
         let itn = new ITNexus( "initiator001", isid_me.fromElem ( 1uy <<< 6 ) 2uy 3us 4uy 5us, "target001", tpgt_me.fromPrim 6us )
-        Assert.True(( r.m_Type = PR_TYPE.EXCLUSIVE_ACCESS ))
-        Assert.True(( r.m_Holder.IsSome ))
-        Assert.True(( r.m_Holder.Value = itn ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 1 ))
-        Assert.True(( r.m_Registrations.Item( itn ) = resvkey_me.fromPrim 7UL ))
+        Assert.StrictEqual( PR_TYPE.EXCLUSIVE_ACCESS, r.m_Type )
+        Assert.True r.m_Holder.IsSome
+        Assert.StrictEqual( itn, r.m_Holder.Value )
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.StrictEqual( 1, r.m_Registrations.Count )
+        Assert.StrictEqual( resvkey_me.fromPrim 7UL, r.m_Registrations.Item( itn ) )
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -524,13 +524,13 @@ type PRManager_Test1 () =
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
         let itn1 = new ITNexus( "initiator001", isid_me.fromElem ( 1uy <<< 6 ) 2uy 3us 4uy 5us, "target001", tpgt_me.fromPrim 6us )
         let itn2 = new ITNexus( "initiator002", isid_me.fromElem ( 3uy <<< 6 ) 63uy 65535us 255uy 65535us, "target002", tpgt_me.fromPrim 65535us )
-        Assert.True(( r.m_Type = PR_TYPE.EXCLUSIVE_ACCESS ))
-        Assert.True(( r.m_Holder.IsSome ))
-        Assert.True(( r.m_Holder.Value = itn1 ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 2 ))
-        Assert.True(( r.m_Registrations.Item( itn1 ) = resvkey_me.fromPrim 7UL ))
-        Assert.True(( r.m_Registrations.Item( itn2 ) = resvkey_me.fromPrim 70UL ))
+        Assert.StrictEqual( PR_TYPE.EXCLUSIVE_ACCESS, r.m_Type )
+        Assert.True r.m_Holder.IsSome
+        Assert.StrictEqual( itn1, r.m_Holder.Value )
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.StrictEqual( 2, r.m_Registrations.Count )
+        Assert.StrictEqual( resvkey_me.fromPrim 7UL, r.m_Registrations.Item( itn1 ) )
+        Assert.StrictEqual( resvkey_me.fromPrim 70UL, r.m_Registrations.Item( itn2 ) )
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -548,10 +548,10 @@ type PRManager_Test1 () =
             |]
             fname
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
-        Assert.True(( r.m_Type = PR_TYPE.NO_RESERVATION ))
-        Assert.True(( r.m_Holder.IsNone ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 0 ))
+        Assert.StrictEqual( PR_TYPE.NO_RESERVATION, r.m_Type )
+        Assert.True r.m_Holder.IsNone
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.Empty r.m_Registrations
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -563,10 +563,10 @@ type PRManager_Test1 () =
 
         GlbFunc.writeDefaultPRFile WRITE_EXCLUSIVE_REGISTRANTS_ONLY Array.empty fname
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
-        Assert.True(( r.m_Type = PR_TYPE.NO_RESERVATION ))
-        Assert.True(( r.m_Holder.IsNone ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 0 ))
+        Assert.StrictEqual( PR_TYPE.NO_RESERVATION, r.m_Type )
+        Assert.True r.m_Holder.IsNone
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.Empty r.m_Registrations
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -583,10 +583,10 @@ type PRManager_Test1 () =
             |]
             fname
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
-        Assert.True(( r.m_Type = PR_TYPE.NO_RESERVATION ))
-        Assert.True(( r.m_Holder.IsNone ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 0 ))
+        Assert.StrictEqual( PR_TYPE.NO_RESERVATION, r.m_Type )
+        Assert.True r.m_Holder.IsNone
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.Empty r.m_Registrations
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -604,12 +604,12 @@ type PRManager_Test1 () =
             fname
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
         let itn = new ITNexus( "initiator001", isid_me.fromElem ( 1uy <<< 6 ) 2uy 3us 4uy 5us, "target001", tpgt_me.fromPrim 6us )
-        Assert.True(( r.m_Type = PR_TYPE.WRITE_EXCLUSIVE_REGISTRANTS_ONLY ))
-        Assert.True(( r.m_Holder.IsSome ))
-        Assert.True(( r.m_Holder.Value = itn ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 1 ))
-        Assert.True(( r.m_Registrations.Item( itn ) = resvkey_me.fromPrim 7UL ))
+        Assert.StrictEqual( PR_TYPE.WRITE_EXCLUSIVE_REGISTRANTS_ONLY, r.m_Type )
+        Assert.True r.m_Holder.IsSome
+        Assert.StrictEqual( itn, r.m_Holder.Value )
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.StrictEqual( 1, r.m_Registrations.Count )
+        Assert.StrictEqual( resvkey_me.fromPrim 7UL, r.m_Registrations.Item( itn ) )
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -629,13 +629,13 @@ type PRManager_Test1 () =
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
         let itn1 = new ITNexus( "initiator001", isid_me.fromElem ( 1uy <<< 6 ) 2uy 3us 4uy 5us, "target001", tpgt_me.fromPrim 6us )
         let itn2 = new ITNexus( "initiator002", isid_me.fromElem ( 3uy <<< 6 ) 63uy 65535us 255uy 65535us, "target002", tpgt_me.fromPrim 65535us )
-        Assert.True(( r.m_Type = PR_TYPE.WRITE_EXCLUSIVE_REGISTRANTS_ONLY ))
-        Assert.True(( r.m_Holder.IsSome ))
-        Assert.True(( r.m_Holder.Value = itn1 ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 2 ))
-        Assert.True(( r.m_Registrations.Item( itn1 ) = resvkey_me.fromPrim 7UL ))
-        Assert.True(( r.m_Registrations.Item( itn2 ) = resvkey_me.fromPrim 70UL ))
+        Assert.StrictEqual( PR_TYPE.WRITE_EXCLUSIVE_REGISTRANTS_ONLY, r.m_Type )
+        Assert.True r.m_Holder.IsSome
+        Assert.StrictEqual( itn1, r.m_Holder.Value )
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.StrictEqual( 2, r.m_Registrations.Count )
+        Assert.StrictEqual( resvkey_me.fromPrim 7UL, r.m_Registrations.Item( itn1 ) )
+        Assert.StrictEqual( resvkey_me.fromPrim 70UL, r.m_Registrations.Item( itn2 ) )
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -653,10 +653,10 @@ type PRManager_Test1 () =
             |]
             fname
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
-        Assert.True(( r.m_Type = PR_TYPE.NO_RESERVATION ))
-        Assert.True(( r.m_Holder.IsNone ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 0 ))
+        Assert.StrictEqual( PR_TYPE.NO_RESERVATION, r.m_Type )
+        Assert.True r.m_Holder.IsNone
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.Empty r.m_Registrations
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -668,10 +668,10 @@ type PRManager_Test1 () =
 
         GlbFunc.writeDefaultPRFile WRITE_EXCLUSIVE_ALL_REGISTRANTS Array.empty fname
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
-        Assert.True(( r.m_Type = PR_TYPE.NO_RESERVATION ))
-        Assert.True(( r.m_Holder.IsNone ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 0 ))
+        Assert.StrictEqual( PR_TYPE.NO_RESERVATION, r.m_Type )
+        Assert.True r.m_Holder.IsNone
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.Empty r.m_Registrations
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -689,11 +689,11 @@ type PRManager_Test1 () =
             fname
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
         let itn = new ITNexus( "initiator001", isid_me.fromElem ( 1uy <<< 6 ) 2uy 3us 4uy 5us, "target001", tpgt_me.fromPrim 6us )
-        Assert.True(( r.m_Type = PR_TYPE.WRITE_EXCLUSIVE_ALL_REGISTRANTS ))
-        Assert.True(( r.m_Holder.IsNone ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 1 ))
-        Assert.True(( r.m_Registrations.Item( itn ) = resvkey_me.fromPrim 7UL ))
+        Assert.StrictEqual( PR_TYPE.WRITE_EXCLUSIVE_ALL_REGISTRANTS, r.m_Type )
+        Assert.True r.m_Holder.IsNone
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.StrictEqual( 1, r.m_Registrations.Count )
+        Assert.StrictEqual( resvkey_me.fromPrim 7UL, r.m_Registrations.Item( itn ) )
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -710,10 +710,10 @@ type PRManager_Test1 () =
             |]
             fname
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
-        Assert.True(( r.m_Type = PR_TYPE.NO_RESERVATION ))
-        Assert.True(( r.m_Holder.IsNone ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 0 ))
+        Assert.StrictEqual( PR_TYPE.NO_RESERVATION, r.m_Type )
+        Assert.True r.m_Holder.IsNone
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.Empty r.m_Registrations
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -731,10 +731,10 @@ type PRManager_Test1 () =
             |]
             fname
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
-        Assert.True(( r.m_Type = PR_TYPE.NO_RESERVATION ))
-        Assert.True(( r.m_Holder.IsNone ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 0 ))
+        Assert.StrictEqual( PR_TYPE.NO_RESERVATION, r.m_Type )
+        Assert.True r.m_Holder.IsNone
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.Empty r.m_Registrations
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -752,10 +752,10 @@ type PRManager_Test1 () =
             |]
             fname
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
-        Assert.True(( r.m_Type = PR_TYPE.NO_RESERVATION ))
-        Assert.True(( r.m_Holder.IsNone ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 0 ))
+        Assert.StrictEqual( PR_TYPE.NO_RESERVATION, r.m_Type )
+        Assert.True r.m_Holder.IsNone
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.Empty r.m_Registrations
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -775,12 +775,12 @@ type PRManager_Test1 () =
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
         let itn1 = new ITNexus( "initiator001", isid_me.fromElem ( 1uy <<< 6 ) 2uy 3us 4uy 5us, "target001", tpgt_me.fromPrim 6us )
         let itn2 = new ITNexus( "initiator002", isid_me.fromElem ( 3uy <<< 6 ) 63uy 65535us 255uy 65535us, "target002", tpgt_me.fromPrim 65535us )
-        Assert.True(( r.m_Type = PR_TYPE.WRITE_EXCLUSIVE_ALL_REGISTRANTS ))
-        Assert.True(( r.m_Holder.IsNone ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 2 ))
-        Assert.True(( r.m_Registrations.Item( itn1 ) = resvkey_me.fromPrim 7UL ))
-        Assert.True(( r.m_Registrations.Item( itn2 ) = resvkey_me.fromPrim 70UL ))
+        Assert.StrictEqual( PR_TYPE.WRITE_EXCLUSIVE_ALL_REGISTRANTS, r.m_Type )
+        Assert.True r.m_Holder.IsNone
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.StrictEqual( 2, r.m_Registrations.Count )
+        Assert.StrictEqual( resvkey_me.fromPrim 7UL, r.m_Registrations.Item( itn1 ) )
+        Assert.StrictEqual( resvkey_me.fromPrim 70UL, r.m_Registrations.Item( itn2 ) )
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -792,10 +792,10 @@ type PRManager_Test1 () =
 
         GlbFunc.writeDefaultPRFile EXCLUSIVE_ACCESS_REGISTRANTS_ONLY Array.empty fname
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
-        Assert.True(( r.m_Type = PR_TYPE.NO_RESERVATION ))
-        Assert.True(( r.m_Holder.IsNone ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 0 ))
+        Assert.StrictEqual( PR_TYPE.NO_RESERVATION, r.m_Type )
+        Assert.True r.m_Holder.IsNone
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.Empty r.m_Registrations
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -812,10 +812,10 @@ type PRManager_Test1 () =
             |]
             fname
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
-        Assert.True(( r.m_Type = PR_TYPE.NO_RESERVATION ))
-        Assert.True(( r.m_Holder.IsNone ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 0 ))
+        Assert.StrictEqual( PR_TYPE.NO_RESERVATION, r.m_Type )
+        Assert.True r.m_Holder.IsNone
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.Empty r.m_Registrations
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -833,12 +833,12 @@ type PRManager_Test1 () =
             fname
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
         let itn = new ITNexus( "initiator001", isid_me.fromElem ( 1uy <<< 6 ) 2uy 3us 4uy 5us, "target001", tpgt_me.fromPrim 6us )
-        Assert.True(( r.m_Type = PR_TYPE.EXCLUSIVE_ACCESS_REGISTRANTS_ONLY ))
-        Assert.True(( r.m_Holder.IsSome ))
-        Assert.True(( r.m_Holder.Value = itn ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 1 ))
-        Assert.True(( r.m_Registrations.Item( itn ) = resvkey_me.fromPrim 7UL ))
+        Assert.StrictEqual( PR_TYPE.EXCLUSIVE_ACCESS_REGISTRANTS_ONLY, r.m_Type )
+        Assert.True r.m_Holder.IsSome
+        Assert.StrictEqual( itn, r.m_Holder.Value )
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.StrictEqual( 1, r.m_Registrations.Count )
+        Assert.StrictEqual( resvkey_me.fromPrim 7UL, r.m_Registrations.Item( itn ) )
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -858,13 +858,13 @@ type PRManager_Test1 () =
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
         let itn1 = new ITNexus( "initiator001", isid_me.fromElem ( 1uy <<< 6 ) 2uy 3us 4uy 5us, "target001", tpgt_me.fromPrim 6us )
         let itn2 = new ITNexus( "initiator002", isid_me.fromElem ( 3uy <<< 6 ) 63uy 65535us 255uy 65535us, "target002", tpgt_me.fromPrim 65535us )
-        Assert.True(( r.m_Type = PR_TYPE.EXCLUSIVE_ACCESS_REGISTRANTS_ONLY ))
-        Assert.True(( r.m_Holder.IsSome ))
-        Assert.True(( r.m_Holder.Value = itn1 ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 2 ))
-        Assert.True(( r.m_Registrations.Item( itn1 ) = resvkey_me.fromPrim 7UL ))
-        Assert.True(( r.m_Registrations.Item( itn2 ) = resvkey_me.fromPrim 70UL ))
+        Assert.StrictEqual( PR_TYPE.EXCLUSIVE_ACCESS_REGISTRANTS_ONLY, r.m_Type )
+        Assert.True r.m_Holder.IsSome
+        Assert.StrictEqual( itn1, r.m_Holder.Value )
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.StrictEqual( 2, r.m_Registrations.Count )
+        Assert.StrictEqual( resvkey_me.fromPrim 7UL, r.m_Registrations.Item( itn1 ) )
+        Assert.StrictEqual( resvkey_me.fromPrim 70UL, r.m_Registrations.Item( itn2 ) )
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -882,10 +882,10 @@ type PRManager_Test1 () =
             |]
             fname
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
-        Assert.True(( r.m_Type = PR_TYPE.NO_RESERVATION ))
-        Assert.True(( r.m_Holder.IsNone ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 0 ))
+        Assert.StrictEqual( PR_TYPE.NO_RESERVATION, r.m_Type )
+        Assert.True r.m_Holder.IsNone
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.Empty r.m_Registrations
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -897,10 +897,10 @@ type PRManager_Test1 () =
 
         GlbFunc.writeDefaultPRFile EXCLUSIVE_ACCESS_ALL_REGISTRANTS Array.empty fname
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
-        Assert.True(( r.m_Type = PR_TYPE.NO_RESERVATION ))
-        Assert.True(( r.m_Holder.IsNone ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 0 ))
+        Assert.StrictEqual( PR_TYPE.NO_RESERVATION, r.m_Type )
+        Assert.True r.m_Holder.IsNone
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.Empty r.m_Registrations
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -918,11 +918,11 @@ type PRManager_Test1 () =
             fname
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
         let itn = new ITNexus( "initiator001", isid_me.fromElem ( 1uy <<< 6 ) 2uy 3us 4uy 5us, "target001", tpgt_me.fromPrim 6us )
-        Assert.True(( r.m_Type = PR_TYPE.EXCLUSIVE_ACCESS_ALL_REGISTRANTS ))
-        Assert.True(( r.m_Holder.IsNone ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 1 ))
-        Assert.True(( r.m_Registrations.Item( itn ) = resvkey_me.fromPrim 7UL ))
+        Assert.StrictEqual( PR_TYPE.EXCLUSIVE_ACCESS_ALL_REGISTRANTS, r.m_Type )
+        Assert.True r.m_Holder.IsNone
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.StrictEqual( 1, r.m_Registrations.Count )
+        Assert.StrictEqual( resvkey_me.fromPrim 7UL, r.m_Registrations.Item( itn ) )
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -939,10 +939,10 @@ type PRManager_Test1 () =
             |]
             fname
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
-        Assert.True(( r.m_Type = PR_TYPE.NO_RESERVATION ))
-        Assert.True(( r.m_Holder.IsNone ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 0 ))
+        Assert.StrictEqual( PR_TYPE.NO_RESERVATION, r.m_Type )
+        Assert.True r.m_Holder.IsNone
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.Empty r.m_Registrations
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -960,10 +960,10 @@ type PRManager_Test1 () =
             |]
             fname
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
-        Assert.True(( r.m_Type = PR_TYPE.NO_RESERVATION ))
-        Assert.True(( r.m_Holder.IsNone ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 0 ))
+        Assert.StrictEqual( PR_TYPE.NO_RESERVATION, r.m_Type )
+        Assert.True r.m_Holder.IsNone
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.Empty r.m_Registrations
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -981,10 +981,10 @@ type PRManager_Test1 () =
             |]
             fname
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
-        Assert.True(( r.m_Type = PR_TYPE.NO_RESERVATION ))
-        Assert.True(( r.m_Holder.IsNone ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 0 ))
+        Assert.StrictEqual( PR_TYPE.NO_RESERVATION, r.m_Type )
+        Assert.True r.m_Holder.IsNone
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.Empty r.m_Registrations
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -1004,12 +1004,12 @@ type PRManager_Test1 () =
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
         let itn1 = new ITNexus( "initiator001", isid_me.fromElem ( 1uy <<< 6 ) 2uy 3us 4uy 5us, "target001", tpgt_me.fromPrim 6us )
         let itn2 = new ITNexus( "initiator002", isid_me.fromElem ( 3uy <<< 6 ) 63uy 65535us 255uy 65535us, "target002", tpgt_me.fromPrim 65535us )
-        Assert.True(( r.m_Type = PR_TYPE.EXCLUSIVE_ACCESS_ALL_REGISTRANTS ))
-        Assert.True(( r.m_Holder.IsNone ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 2 ))
-        Assert.True(( r.m_Registrations.Item( itn1 ) = resvkey_me.fromPrim 7UL ))
-        Assert.True(( r.m_Registrations.Item( itn2 ) = resvkey_me.fromPrim 70UL ))
+        Assert.StrictEqual( PR_TYPE.EXCLUSIVE_ACCESS_ALL_REGISTRANTS, r.m_Type )
+        Assert.True r.m_Holder.IsNone
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.StrictEqual( 2, r.m_Registrations.Count )
+        Assert.StrictEqual( resvkey_me.fromPrim 7UL, r.m_Registrations.Item( itn1 ) )
+        Assert.StrictEqual( resvkey_me.fromPrim 70UL, r.m_Registrations.Item( itn2 ) )
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -1033,10 +1033,10 @@ type PRManager_Test1 () =
         Assert.True( File.Exists fname )
 
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
-        Assert.True(( r.m_Type = PR_TYPE.NO_RESERVATION ))
-        Assert.True(( r.m_Holder.IsNone ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 0 ))
+        Assert.StrictEqual( PR_TYPE.NO_RESERVATION, r.m_Type )
+        Assert.True r.m_Holder.IsNone
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.Empty r.m_Registrations
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -1092,14 +1092,14 @@ type PRManager_Test1 () =
         Assert.True( File.Exists fname )
 
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
-        Assert.True(( r.m_Type = PR_TYPE.NO_RESERVATION ))
-        Assert.True(( r.m_Holder.IsNone ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 4 ))
-        Assert.True(( r.m_Registrations.Item itn1 = resvkey_me.fromPrim 1UL ))
-        Assert.True(( r.m_Registrations.Item itn2 = resvkey_me.fromPrim 2UL ))
-        Assert.True(( r.m_Registrations.Item itn3 = resvkey_me.fromPrim 3UL ))
-        Assert.True(( r.m_Registrations.Item itn4 = resvkey_me.fromPrim 4UL ))
+        Assert.StrictEqual( PR_TYPE.NO_RESERVATION, r.m_Type )
+        Assert.True r.m_Holder.IsNone
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.StrictEqual( 4, r.m_Registrations.Count )
+        Assert.StrictEqual( resvkey_me.fromPrim 1UL, r.m_Registrations.Item itn1 )
+        Assert.StrictEqual( resvkey_me.fromPrim 2UL, r.m_Registrations.Item itn2 )
+        Assert.StrictEqual( resvkey_me.fromPrim 3UL, r.m_Registrations.Item itn3 )
+        Assert.StrictEqual( resvkey_me.fromPrim 4UL, r.m_Registrations.Item itn4 )
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -1135,16 +1135,16 @@ type PRManager_Test1 () =
         Assert.True( File.Exists fname )
 
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
-        Assert.True(( r.m_Type = PR_TYPE.WRITE_EXCLUSIVE ))
-        Assert.True(( r.m_Holder.IsSome ))
-        Assert.True(( r.m_Holder.Value = itn2 ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 5 ))
-        Assert.True(( r.m_Registrations.Item itn1 = resvkey_me.fromPrim 1UL ))
-        Assert.True(( r.m_Registrations.Item itn2 = resvkey_me.fromPrim 2UL ))
-        Assert.True(( r.m_Registrations.Item itn3 = resvkey_me.fromPrim 3UL ))
-        Assert.True(( r.m_Registrations.Item itn4 = resvkey_me.fromPrim 4UL ))
-        Assert.True(( r.m_Registrations.Item itn5 = resvkey_me.fromPrim 5UL ))
+        Assert.StrictEqual( PR_TYPE.WRITE_EXCLUSIVE, r.m_Type )
+        Assert.True r.m_Holder.IsSome
+        Assert.StrictEqual( itn2, r.m_Holder.Value )
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.StrictEqual( 5, r.m_Registrations.Count )
+        Assert.StrictEqual( resvkey_me.fromPrim 1UL, r.m_Registrations.Item itn1 )
+        Assert.StrictEqual( resvkey_me.fromPrim 2UL, r.m_Registrations.Item itn2 )
+        Assert.StrictEqual( resvkey_me.fromPrim 3UL, r.m_Registrations.Item itn3 )
+        Assert.StrictEqual( resvkey_me.fromPrim 4UL, r.m_Registrations.Item itn4 )
+        Assert.StrictEqual( resvkey_me.fromPrim 5UL, r.m_Registrations.Item itn5 )
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -1182,17 +1182,17 @@ type PRManager_Test1 () =
         Assert.True( File.Exists fname )
 
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
-        Assert.True(( r.m_Type = PR_TYPE.EXCLUSIVE_ACCESS ))
-        Assert.True(( r.m_Holder.IsSome ))
-        Assert.True(( r.m_Holder.Value = itn3 ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 6 ))
-        Assert.True(( r.m_Registrations.Item itn1 = resvkey_me.fromPrim 1UL ))
-        Assert.True(( r.m_Registrations.Item itn2 = resvkey_me.fromPrim 2UL ))
-        Assert.True(( r.m_Registrations.Item itn3 = resvkey_me.fromPrim 3UL ))
-        Assert.True(( r.m_Registrations.Item itn4 = resvkey_me.fromPrim 4UL ))
-        Assert.True(( r.m_Registrations.Item itn5 = resvkey_me.fromPrim 5UL ))
-        Assert.True(( r.m_Registrations.Item itn6 = resvkey_me.fromPrim 6UL ))
+        Assert.StrictEqual( PR_TYPE.EXCLUSIVE_ACCESS, r.m_Type )
+        Assert.True r.m_Holder.IsSome
+        Assert.StrictEqual( itn3, r.m_Holder.Value )
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.StrictEqual( 6, r.m_Registrations.Count )
+        Assert.StrictEqual( resvkey_me.fromPrim 1UL, r.m_Registrations.Item itn1 )
+        Assert.StrictEqual( resvkey_me.fromPrim 2UL, r.m_Registrations.Item itn2 )
+        Assert.StrictEqual( resvkey_me.fromPrim 3UL, r.m_Registrations.Item itn3 )
+        Assert.StrictEqual( resvkey_me.fromPrim 4UL, r.m_Registrations.Item itn4 )
+        Assert.StrictEqual( resvkey_me.fromPrim 5UL, r.m_Registrations.Item itn5 )
+        Assert.StrictEqual( resvkey_me.fromPrim 6UL, r.m_Registrations.Item itn6 )
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -1232,18 +1232,18 @@ type PRManager_Test1 () =
         Assert.True( File.Exists fname )
 
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
-        Assert.True(( r.m_Type = PR_TYPE.WRITE_EXCLUSIVE_REGISTRANTS_ONLY ))
-        Assert.True(( r.m_Holder.IsSome ))
-        Assert.True(( r.m_Holder.Value = itn4 ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 7 ))
-        Assert.True(( r.m_Registrations.Item itn1 = resvkey_me.fromPrim 1UL ))
-        Assert.True(( r.m_Registrations.Item itn2 = resvkey_me.fromPrim 2UL ))
-        Assert.True(( r.m_Registrations.Item itn3 = resvkey_me.fromPrim 3UL ))
-        Assert.True(( r.m_Registrations.Item itn4 = resvkey_me.fromPrim 4UL ))
-        Assert.True(( r.m_Registrations.Item itn5 = resvkey_me.fromPrim 5UL ))
-        Assert.True(( r.m_Registrations.Item itn6 = resvkey_me.fromPrim 6UL ))
-        Assert.True(( r.m_Registrations.Item itn7 = resvkey_me.fromPrim 7UL ))
+        Assert.StrictEqual( PR_TYPE.WRITE_EXCLUSIVE_REGISTRANTS_ONLY, r.m_Type )
+        Assert.True r.m_Holder.IsSome
+        Assert.StrictEqual( itn4, r.m_Holder.Value )
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.StrictEqual( 7, r.m_Registrations.Count )
+        Assert.StrictEqual( resvkey_me.fromPrim 1UL, r.m_Registrations.Item itn1 )
+        Assert.StrictEqual( resvkey_me.fromPrim 2UL, r.m_Registrations.Item itn2 )
+        Assert.StrictEqual( resvkey_me.fromPrim 3UL, r.m_Registrations.Item itn3 )
+        Assert.StrictEqual( resvkey_me.fromPrim 4UL, r.m_Registrations.Item itn4 )
+        Assert.StrictEqual( resvkey_me.fromPrim 5UL, r.m_Registrations.Item itn5 )
+        Assert.StrictEqual( resvkey_me.fromPrim 6UL, r.m_Registrations.Item itn6 )
+        Assert.StrictEqual( resvkey_me.fromPrim 7UL, r.m_Registrations.Item itn7 )
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -1285,18 +1285,18 @@ type PRManager_Test1 () =
         Assert.True( File.Exists fname )
 
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
-        Assert.True(( r.m_Type = PR_TYPE.WRITE_EXCLUSIVE_ALL_REGISTRANTS ))
-        Assert.True(( r.m_Holder.IsNone ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 8 ))
-        Assert.True(( r.m_Registrations.Item itn1 = resvkey_me.fromPrim 1UL ))
-        Assert.True(( r.m_Registrations.Item itn2 = resvkey_me.fromPrim 2UL ))
-        Assert.True(( r.m_Registrations.Item itn3 = resvkey_me.fromPrim 3UL ))
-        Assert.True(( r.m_Registrations.Item itn4 = resvkey_me.fromPrim 4UL ))
-        Assert.True(( r.m_Registrations.Item itn5 = resvkey_me.fromPrim 5UL ))
-        Assert.True(( r.m_Registrations.Item itn6 = resvkey_me.fromPrim 6UL ))
-        Assert.True(( r.m_Registrations.Item itn7 = resvkey_me.fromPrim 7UL ))
-        Assert.True(( r.m_Registrations.Item itn8 = resvkey_me.fromPrim 8UL ))
+        Assert.StrictEqual( PR_TYPE.WRITE_EXCLUSIVE_ALL_REGISTRANTS, r.m_Type )
+        Assert.True r.m_Holder.IsNone
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.StrictEqual( 8, r.m_Registrations.Count )
+        Assert.StrictEqual( resvkey_me.fromPrim 1UL, r.m_Registrations.Item itn1 )
+        Assert.StrictEqual( resvkey_me.fromPrim 2UL, r.m_Registrations.Item itn2 )
+        Assert.StrictEqual( resvkey_me.fromPrim 3UL, r.m_Registrations.Item itn3 )
+        Assert.StrictEqual( resvkey_me.fromPrim 4UL, r.m_Registrations.Item itn4 )
+        Assert.StrictEqual( resvkey_me.fromPrim 5UL, r.m_Registrations.Item itn5 )
+        Assert.StrictEqual( resvkey_me.fromPrim 6UL, r.m_Registrations.Item itn6 )
+        Assert.StrictEqual( resvkey_me.fromPrim 7UL, r.m_Registrations.Item itn7 )
+        Assert.StrictEqual( resvkey_me.fromPrim 8UL, r.m_Registrations.Item itn8 )
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -1340,20 +1340,20 @@ type PRManager_Test1 () =
         Assert.True( File.Exists fname )
 
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
-        Assert.True(( r.m_Type = PR_TYPE.EXCLUSIVE_ACCESS_REGISTRANTS_ONLY ))
-        Assert.True(( r.m_Holder.IsSome ))
-        Assert.True(( r.m_Holder.Value = itn8 ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 9 ))
-        Assert.True(( r.m_Registrations.Item itn1 = resvkey_me.fromPrim 1UL ))
-        Assert.True(( r.m_Registrations.Item itn2 = resvkey_me.fromPrim 2UL ))
-        Assert.True(( r.m_Registrations.Item itn3 = resvkey_me.fromPrim 3UL ))
-        Assert.True(( r.m_Registrations.Item itn4 = resvkey_me.fromPrim 4UL ))
-        Assert.True(( r.m_Registrations.Item itn5 = resvkey_me.fromPrim 5UL ))
-        Assert.True(( r.m_Registrations.Item itn6 = resvkey_me.fromPrim 6UL ))
-        Assert.True(( r.m_Registrations.Item itn7 = resvkey_me.fromPrim 7UL ))
-        Assert.True(( r.m_Registrations.Item itn8 = resvkey_me.fromPrim 8UL ))
-        Assert.True(( r.m_Registrations.Item itn9 = resvkey_me.fromPrim 9UL ))
+        Assert.StrictEqual( PR_TYPE.EXCLUSIVE_ACCESS_REGISTRANTS_ONLY, r.m_Type )
+        Assert.True r.m_Holder.IsSome
+        Assert.StrictEqual( itn8, r.m_Holder.Value )
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.StrictEqual( 9, r.m_Registrations.Count )
+        Assert.StrictEqual( resvkey_me.fromPrim 1UL, r.m_Registrations.Item itn1 )
+        Assert.StrictEqual( resvkey_me.fromPrim 2UL, r.m_Registrations.Item itn2 )
+        Assert.StrictEqual( resvkey_me.fromPrim 3UL, r.m_Registrations.Item itn3 )
+        Assert.StrictEqual( resvkey_me.fromPrim 4UL, r.m_Registrations.Item itn4 )
+        Assert.StrictEqual( resvkey_me.fromPrim 5UL, r.m_Registrations.Item itn5 )
+        Assert.StrictEqual( resvkey_me.fromPrim 6UL, r.m_Registrations.Item itn6 )
+        Assert.StrictEqual( resvkey_me.fromPrim 7UL, r.m_Registrations.Item itn7 )
+        Assert.StrictEqual( resvkey_me.fromPrim 8UL, r.m_Registrations.Item itn8 )
+        Assert.StrictEqual( resvkey_me.fromPrim 9UL, r.m_Registrations.Item itn9 )
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -1399,20 +1399,20 @@ type PRManager_Test1 () =
         Assert.True( File.Exists fname )
 
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
-        Assert.True(( r.m_Type = PR_TYPE.EXCLUSIVE_ACCESS_ALL_REGISTRANTS ))
-        Assert.True(( r.m_Holder.IsNone ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 10 ))
-        Assert.True(( r.m_Registrations.Item itn1 = resvkey_me.fromPrim 1UL ))
-        Assert.True(( r.m_Registrations.Item itn2 = resvkey_me.fromPrim 2UL ))
-        Assert.True(( r.m_Registrations.Item itn3 = resvkey_me.fromPrim 3UL ))
-        Assert.True(( r.m_Registrations.Item itn4 = resvkey_me.fromPrim 4UL ))
-        Assert.True(( r.m_Registrations.Item itn5 = resvkey_me.fromPrim 5UL ))
-        Assert.True(( r.m_Registrations.Item itn6 = resvkey_me.fromPrim 6UL ))
-        Assert.True(( r.m_Registrations.Item itn7 = resvkey_me.fromPrim 7UL ))
-        Assert.True(( r.m_Registrations.Item itn8 = resvkey_me.fromPrim 8UL ))
-        Assert.True(( r.m_Registrations.Item itn9 = resvkey_me.fromPrim 9UL ))
-        Assert.True(( r.m_Registrations.Item itn10 = resvkey_me.fromPrim 10UL ))
+        Assert.StrictEqual( PR_TYPE.EXCLUSIVE_ACCESS_ALL_REGISTRANTS, r.m_Type )
+        Assert.True r.m_Holder.IsNone
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.StrictEqual( 10, r.m_Registrations.Count )
+        Assert.StrictEqual( resvkey_me.fromPrim 1UL, r.m_Registrations.Item itn1 )
+        Assert.StrictEqual( resvkey_me.fromPrim 2UL, r.m_Registrations.Item itn2 )
+        Assert.StrictEqual( resvkey_me.fromPrim 3UL, r.m_Registrations.Item itn3 )
+        Assert.StrictEqual( resvkey_me.fromPrim 4UL, r.m_Registrations.Item itn4 )
+        Assert.StrictEqual( resvkey_me.fromPrim 5UL, r.m_Registrations.Item itn5 )
+        Assert.StrictEqual( resvkey_me.fromPrim 6UL, r.m_Registrations.Item itn6 )
+        Assert.StrictEqual( resvkey_me.fromPrim 7UL, r.m_Registrations.Item itn7 )
+        Assert.StrictEqual( resvkey_me.fromPrim 8UL, r.m_Registrations.Item itn8 )
+        Assert.StrictEqual( resvkey_me.fromPrim 9UL, r.m_Registrations.Item itn9 )
+        Assert.StrictEqual( resvkey_me.fromPrim 10UL, r.m_Registrations.Item itn10 )
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -1450,11 +1450,11 @@ type PRManager_Test1 () =
         Assert.True( File.Exists fname )
 
         let r = PrivateCaller.Invoke< PRManager >( "LoadPRFile", objidx_me.NewID(), lun_me.zero, fname ) :?> PRInfoRec
-        Assert.True(( r.m_Type = PR_TYPE.NO_RESERVATION ))
-        Assert.True(( r.m_Holder.IsNone ))
-        Assert.True(( r.m_PRGeneration= 0u ))
-        Assert.True(( r.m_Registrations.Count = 1 ))
-        Assert.True(( r.m_Registrations.Item itn1 = resvkey_me.fromPrim 1UL ))
+        Assert.StrictEqual( PR_TYPE.NO_RESERVATION, r.m_Type )
+        Assert.True r.m_Holder.IsNone
+        Assert.StrictEqual( 0u, r.m_PRGeneration )
+        Assert.StrictEqual( 1, r.m_Registrations.Count )
+        Assert.StrictEqual( resvkey_me.fromPrim 1UL, r.m_Registrations.Item itn1 )
 
         GlbFunc.DeleteFile fname
         GlbFunc.DeleteDir pDirName
@@ -1690,12 +1690,12 @@ type PRManager_Test1 () =
                 uint32 paramData.Length,
                 ( PooledBuffer.Rent paramData )
             ) :?> BasicParameterList
-        Assert.True(( r.ReservationKey = resvkey_me.fromPrim 0x0102030405060708UL ))
-        Assert.True(( r.ServiceActionReservationKey = resvkey_me.fromPrim 0x1112131415161718UL ))
-        Assert.False(( r.SPEC_I_PT ))
-        Assert.True(( r.ALL_TG_PT ))
-        Assert.True(( r.APTPL ))
-        Assert.True(( r.TransportID.Length = 0 ))
+        Assert.StrictEqual( resvkey_me.fromPrim 0x0102030405060708UL, r.ReservationKey )
+        Assert.StrictEqual( resvkey_me.fromPrim 0x1112131415161718UL, r.ServiceActionReservationKey )
+        Assert.False r.SPEC_I_PT
+        Assert.True r.ALL_TG_PT
+        Assert.True r.APTPL
+        Assert.StrictEqual( 0, r.TransportID.Length )
 
     [<Fact>]
     member _.paramDataToBasicParameterList_008() =
@@ -1725,12 +1725,12 @@ type PRManager_Test1 () =
                 uint32 paramData.Length,
                 ( PooledBuffer.Rent paramData )
             ) :?> BasicParameterList
-        Assert.True(( r.ReservationKey = resvkey_me.fromPrim 0x0102030405060708UL ))
-        Assert.True(( r.ServiceActionReservationKey = resvkey_me.fromPrim 0x1112131415161718UL ))
-        Assert.True(( r.SPEC_I_PT ))
-        Assert.True(( r.ALL_TG_PT ))
-        Assert.True(( r.APTPL ))
-        Assert.True(( r.TransportID.Length = 0 ))
+        Assert.StrictEqual( resvkey_me.fromPrim 0x0102030405060708UL, r.ReservationKey )
+        Assert.StrictEqual( resvkey_me.fromPrim 0x1112131415161718UL, r.ServiceActionReservationKey )
+        Assert.True r.SPEC_I_PT
+        Assert.True r.ALL_TG_PT
+        Assert.True r.APTPL
+        Assert.StrictEqual( 0, r.TransportID.Length )
 
     [<Fact>]
     member _.paramDataToBasicParameterList_009() =
@@ -2030,19 +2030,19 @@ type PRManager_Test1 () =
                     uint32 paramData.Length,
                     ( PooledBuffer.Rent paramData )
                 ) :?> BasicParameterList
-            Assert.True(( r.ReservationKey = resvkey_me.fromPrim 0x0102030405060708UL ))
-            Assert.True(( r.ServiceActionReservationKey = resvkey_me.fromPrim 0x1112131415161718UL ))
-            Assert.True(( r.SPEC_I_PT ))
-            Assert.True(( r.ALL_TG_PT ))
-            Assert.True(( r.APTPL ))
-            Assert.True(( r.TransportID.Length = 1 ))
-            Assert.True(( ( fst r.TransportID.[0] ) = "a" ))
-            Assert.True(( ( snd r.TransportID.[0] ).IsSome ))
-            Assert.True(( ( snd r.TransportID.[0] ).Value |> isid_me.get_T = 0xC0uy ))
-            Assert.True(( ( snd r.TransportID.[0] ).Value |> isid_me.get_A = 0x3Fuy ))
-            Assert.True(( ( snd r.TransportID.[0] ).Value |> isid_me.get_B = 0x1111us ))
-            Assert.True(( ( snd r.TransportID.[0] ).Value |> isid_me.get_C = 0x22uy ))
-            Assert.True(( ( snd r.TransportID.[0] ).Value |> isid_me.get_D = 0x3333us ))
+            Assert.StrictEqual( resvkey_me.fromPrim 0x0102030405060708UL, r.ReservationKey )
+            Assert.StrictEqual( resvkey_me.fromPrim 0x1112131415161718UL, r.ServiceActionReservationKey )
+            Assert.True r.SPEC_I_PT
+            Assert.True r.ALL_TG_PT
+            Assert.True r.APTPL
+            Assert.StrictEqual( 1, r.TransportID.Length )
+            Assert.StrictEqual( "a", fst r.TransportID.[0] )
+            Assert.True ( snd r.TransportID.[0] ).IsSome
+            Assert.StrictEqual( 0xC0uy, ( snd r.TransportID.[0] ).Value |> isid_me.get_T )
+            Assert.StrictEqual( 0x3Fuy, ( snd r.TransportID.[0] ).Value |> isid_me.get_A )
+            Assert.StrictEqual( 0x1111us, ( snd r.TransportID.[0] ).Value |> isid_me.get_B )
+            Assert.StrictEqual( 0x22uy, ( snd r.TransportID.[0] ).Value |> isid_me.get_C )
+            Assert.StrictEqual( 0x3333us, ( snd r.TransportID.[0] ).Value |> isid_me.get_D )
         with
         | :? SCSIACAException ->
             Assert.Fail __LINE__
@@ -2079,14 +2079,14 @@ type PRManager_Test1 () =
                     uint32 paramData.Length,
                     ( PooledBuffer.Rent paramData )
                 ) :?> BasicParameterList
-            Assert.True(( r.ReservationKey = resvkey_me.fromPrim 0x0102030405060708UL ))
-            Assert.True(( r.ServiceActionReservationKey = resvkey_me.fromPrim 0x1112131415161718UL ))
-            Assert.True(( r.SPEC_I_PT ))
-            Assert.True(( r.ALL_TG_PT ))
-            Assert.True(( r.APTPL ))
-            Assert.True(( r.TransportID.Length = 1 ))
-            Assert.True(( ( fst r.TransportID.[0] ) = "a" ))
-            Assert.True(( ( snd r.TransportID.[0] ).IsNone ))
+            Assert.StrictEqual( resvkey_me.fromPrim 0x0102030405060708UL, r.ReservationKey )
+            Assert.StrictEqual( resvkey_me.fromPrim 0x1112131415161718UL, r.ServiceActionReservationKey )
+            Assert.True r.SPEC_I_PT
+            Assert.True r.ALL_TG_PT
+            Assert.True r.APTPL
+            Assert.StrictEqual( 1, r.TransportID.Length )
+            Assert.StrictEqual( "a", fst r.TransportID.[0] )
+            Assert.True ( snd r.TransportID.[0] ).IsNone
         with
         | :? SCSIACAException ->
             Assert.Fail __LINE__
@@ -2209,7 +2209,7 @@ type PRManager_Test1 () =
             ) |> ignore
         with
         | :? SCSIACAException as x ->
-            Assert.True(( x.Message.Contains "TransportID is too long. " ))
+            Assert.Contains( "TransportID is too long. ", x.Message )
 
     [<Fact>]
     member _.paramDataToBasicParameterList_021() =
@@ -2302,21 +2302,21 @@ type PRManager_Test1 () =
                     uint32 paramData.Length,
                     ( PooledBuffer.Rent paramData )
                 ) :?> BasicParameterList
-            Assert.True(( r.ReservationKey = resvkey_me.fromPrim 0x0102030405060708UL ))
-            Assert.True(( r.ServiceActionReservationKey = resvkey_me.fromPrim 0x1112131415161718UL ))
-            Assert.True(( r.SPEC_I_PT ))
-            Assert.True(( r.ALL_TG_PT ))
-            Assert.True(( r.APTPL ))
-            Assert.True(( r.TransportID.Length = 2 ))
-            Assert.True(( ( fst r.TransportID.[0] ) = String.replicate 223 "b" ))
-            Assert.True(( ( snd r.TransportID.[0] ).IsSome ))
-            Assert.True(( ( snd r.TransportID.[0] ).Value |> isid_me.get_T = 0xC0uy ))
-            Assert.True(( ( snd r.TransportID.[0] ).Value |> isid_me.get_A = 0x3Fuy ))
-            Assert.True(( ( snd r.TransportID.[0] ).Value |> isid_me.get_B = 0x6666us ))
-            Assert.True(( ( snd r.TransportID.[0] ).Value |> isid_me.get_C = 0x55uy ))
-            Assert.True(( ( snd r.TransportID.[0] ).Value |> isid_me.get_D = 0x4444us ))
-            Assert.True(( ( fst r.TransportID.[1] ) = String.replicate 223 "c" ))
-            Assert.True(( ( snd r.TransportID.[1] ).IsNone ))
+            Assert.StrictEqual( resvkey_me.fromPrim 0x0102030405060708UL, r.ReservationKey )
+            Assert.StrictEqual( resvkey_me.fromPrim 0x1112131415161718UL, r.ServiceActionReservationKey )
+            Assert.True r.SPEC_I_PT
+            Assert.True r.ALL_TG_PT
+            Assert.True r.APTPL
+            Assert.StrictEqual( 2, r.TransportID.Length )
+            Assert.StrictEqual( String.replicate 223 "b", ( fst r.TransportID.[0] ) )
+            Assert.True ( snd r.TransportID.[0] ).IsSome
+            Assert.StrictEqual( 0xC0uy, ( snd r.TransportID.[0] ).Value |> isid_me.get_T )
+            Assert.StrictEqual( 0x3Fuy, ( snd r.TransportID.[0] ).Value |> isid_me.get_A )
+            Assert.StrictEqual( 0x6666us, ( snd r.TransportID.[0] ).Value |> isid_me.get_B )
+            Assert.StrictEqual( 0x55uy, ( snd r.TransportID.[0] ).Value |> isid_me.get_C )
+            Assert.StrictEqual( 0x4444us, ( snd r.TransportID.[0] ).Value |> isid_me.get_D )
+            Assert.StrictEqual( String.replicate 223 "c", ( fst r.TransportID.[1] ) )
+            Assert.True ( snd r.TransportID.[1] ).IsNone
         with
         | :? SCSIACAException ->
             Assert.Fail __LINE__
@@ -2372,16 +2372,16 @@ type PRManager_Test1 () =
                     uint32 paramData.Length,
                     ( PooledBuffer.Rent paramData )
                 ) :?> BasicParameterList
-            Assert.True(( r.ReservationKey = resvkey_me.fromPrim 0x0102030405060708UL ))
-            Assert.True(( r.ServiceActionReservationKey = resvkey_me.fromPrim 0x1112131415161718UL ))
-            Assert.True(( r.SPEC_I_PT ))
-            Assert.True(( r.ALL_TG_PT ))
-            Assert.True(( r.APTPL ))
-            Assert.True(( r.TransportID.Length = 2 ))
-            Assert.True(( ( fst r.TransportID.[0] ) = "a" ))
-            Assert.True(( ( snd r.TransportID.[0] ).IsNone ))
-            Assert.True(( ( fst r.TransportID.[1] ) = "b" ))
-            Assert.True(( ( snd r.TransportID.[1] ).IsNone ))
+            Assert.StrictEqual( resvkey_me.fromPrim 0x0102030405060708UL, r.ReservationKey )
+            Assert.StrictEqual( resvkey_me.fromPrim 0x1112131415161718UL, r.ServiceActionReservationKey )
+            Assert.True r.SPEC_I_PT
+            Assert.True r.ALL_TG_PT
+            Assert.True r.APTPL
+            Assert.StrictEqual( 2, r.TransportID.Length )
+            Assert.StrictEqual( "a", fst r.TransportID.[0] )
+            Assert.True ( snd r.TransportID.[0] ).IsNone
+            Assert.StrictEqual( "b", ( fst r.TransportID.[1] ) )
+            Assert.True ( snd r.TransportID.[1] ).IsNone
         with
         | :? SCSIACAException ->
             Assert.Fail __LINE__
@@ -2504,10 +2504,10 @@ type PRManager_Test1 () =
                     uint32 paramData.Length,
                     ( PooledBuffer.Rent paramData )
                 ) :?> MoveParameterList
-            Assert.True(( r.ReservationKey = resvkey_me.fromPrim 0x0403020108070605UL ))
-            Assert.True(( r.ServiceActionReservationKey = resvkey_me.fromPrim 0x1413121118171615UL ))
-            Assert.True(( r.RelativeTargetPortIdentifier = 0x2122us ))
-            Assert.True(( fst r.TransportID = "a" ))
+            Assert.StrictEqual( resvkey_me.fromPrim 0x0403020108070605UL, r.ReservationKey )
+            Assert.StrictEqual( resvkey_me.fromPrim 0x1413121118171615UL, r.ServiceActionReservationKey )
+            Assert.StrictEqual( 0x2122us, r.RelativeTargetPortIdentifier )
+            Assert.StrictEqual( "a", fst r.TransportID )
             Assert.True(( ( snd r.TransportID ).IsNone ))
         with
         | :? SCSIACAException as x ->
@@ -2554,11 +2554,11 @@ type PRManager_Test1 () =
                     uint32 paramData.Length,
                     ( PooledBuffer.Rent paramData )
                 ) :?> MoveParameterList
-            Assert.True(( r.ReservationKey = resvkey_me.fromPrim 0x0403020108070605UL ))
-            Assert.True(( r.ServiceActionReservationKey = resvkey_me.fromPrim 0x1413121118171615UL ))
-            Assert.True(( r.RelativeTargetPortIdentifier = 0x2122us ))
-            Assert.True(( fst r.TransportID = "a" ))
-            Assert.True(( ( snd r.TransportID ).IsNone ))
+            Assert.StrictEqual( resvkey_me.fromPrim 0x0403020108070605UL, r.ReservationKey )
+            Assert.StrictEqual( resvkey_me.fromPrim 0x1413121118171615UL, r.ServiceActionReservationKey )
+            Assert.StrictEqual( 0x2122us, r.RelativeTargetPortIdentifier )
+            Assert.StrictEqual( "a", fst r.TransportID )
+            Assert.True ( snd r.TransportID ).IsNone
         with
         | :? SCSIACAException as x ->
             Assert.Fail __LINE__
@@ -2997,28 +2997,28 @@ type PRManager_Test1 () =
         }
         let pc = PrivateCaller( pm )
         let prInfo = ( pc.GetField( "m_Locker" ) :?> OptimisticLock<PRInfoRec> ).obj
-        Assert.True(( prInfo.m_Type = PR_TYPE.WRITE_EXCLUSIVE ))
-        Assert.True(( prInfo.m_Registrations.Count = 2 ))
+        Assert.StrictEqual( PR_TYPE.WRITE_EXCLUSIVE, prInfo.m_Type )
+        Assert.StrictEqual( 2, prInfo.m_Registrations.Count )
 
         cdesForIsBlockedByPersistentReservation
         |> Array.iter ( fun ( itrRes, _, _, _, _, itrCDB ) ->
             let task = PRManager_Test1.defaultTaskObj itrCDB pm
-            Assert.True(( pm.IsBlockedByPersistentReservation source_NotRegistered task ) = itrRes )
+            Assert.StrictEqual( itrRes, pm.IsBlockedByPersistentReservation source_NotRegistered task )
             Assert.False( pm.IsBlockedByPersistentReservation source_Holder task )
-            Assert.True(( pm.IsBlockedByPersistentReservation source_Registered task ) = itrRes )
+            Assert.StrictEqual( itrRes, pm.IsBlockedByPersistentReservation source_Registered task )
         )
 
         prOutCdesForIsBlockedByPersistentReservation
         |> Array.iter ( fun ( itrRes, _, itrCDB ) ->
             let task = PRManager_Test1.defaultTaskObj itrCDB pm
             Assert.False( pm.IsBlockedByPersistentReservation source_Holder task )
-            Assert.True(( pm.IsBlockedByPersistentReservation source_Registered task ) = itrRes )
+            Assert.StrictEqual( itrRes, pm.IsBlockedByPersistentReservation source_Registered task )
         )
 
         prOutCdesForIsBlockedByPersistentReservation
         |> Array.iter ( fun ( _, itrRes, itrCDB ) ->
             let task = PRManager_Test1.defaultTaskObj itrCDB pm
-            Assert.True(( pm.IsBlockedByPersistentReservation source_NotRegistered task ) = itrRes )
+            Assert.StrictEqual( itrRes, pm.IsBlockedByPersistentReservation source_NotRegistered task )
         )
 
         k.NoticeTerminate()
@@ -3054,28 +3054,28 @@ type PRManager_Test1 () =
         }
         let pc = PrivateCaller( pm )
         let prInfo = ( pc.GetField( "m_Locker" ) :?> OptimisticLock<PRInfoRec> ).obj
-        Assert.True(( prInfo.m_Type = PR_TYPE.EXCLUSIVE_ACCESS ))
-        Assert.True(( prInfo.m_Registrations.Count = 2 ))
+        Assert.StrictEqual( PR_TYPE.EXCLUSIVE_ACCESS, prInfo.m_Type )
+        Assert.StrictEqual( 2, prInfo.m_Registrations.Count )
 
         cdesForIsBlockedByPersistentReservation
         |> Array.iter ( fun ( _, itrRes, _, _, _, itrCDB ) ->
             let task = PRManager_Test1.defaultTaskObj itrCDB pm
-            Assert.True(( pm.IsBlockedByPersistentReservation source_NotRegistered task ) = itrRes )
+            Assert.StrictEqual( itrRes, pm.IsBlockedByPersistentReservation source_NotRegistered task )
             Assert.False( pm.IsBlockedByPersistentReservation source_Holder task )
-            Assert.True(( pm.IsBlockedByPersistentReservation source_Registered task ) = itrRes )
+            Assert.StrictEqual( itrRes, pm.IsBlockedByPersistentReservation source_Registered task )
         )
 
         prOutCdesForIsBlockedByPersistentReservation
         |> Array.iter ( fun ( itrRes, _, itrCDB ) ->
             let task = PRManager_Test1.defaultTaskObj itrCDB pm
             Assert.False( pm.IsBlockedByPersistentReservation source_Holder task )
-            Assert.True(( pm.IsBlockedByPersistentReservation source_Registered task ) = itrRes )
+            Assert.StrictEqual( itrRes, pm.IsBlockedByPersistentReservation source_Registered task )
         )
 
         prOutCdesForIsBlockedByPersistentReservation
         |> Array.iter ( fun ( _, itrRes, itrCDB ) ->
             let task = PRManager_Test1.defaultTaskObj itrCDB pm
-            Assert.True(( pm.IsBlockedByPersistentReservation source_NotRegistered task ) = itrRes )
+            Assert.StrictEqual( itrRes, pm.IsBlockedByPersistentReservation source_NotRegistered task )
         )
 
         k.NoticeTerminate()
@@ -3102,13 +3102,13 @@ type PRManager_Test1 () =
         }
         let pc = PrivateCaller( pm )
         let prInfo = ( pc.GetField( "m_Locker" ) :?> OptimisticLock<PRInfoRec> ).obj
-        Assert.True(( prInfo.m_Type = PR_TYPE.WRITE_EXCLUSIVE_ALL_REGISTRANTS ))
-        Assert.True(( prInfo.m_Registrations.Count = 1 ))
+        Assert.StrictEqual( PR_TYPE.WRITE_EXCLUSIVE_ALL_REGISTRANTS, prInfo.m_Type )
+        Assert.StrictEqual( 1, prInfo.m_Registrations.Count )
 
         cdesForIsBlockedByPersistentReservation
         |> Array.iter ( fun ( _, _, itrRes, _, _, itrCDB ) ->
             let task = PRManager_Test1.defaultTaskObj itrCDB pm
-            Assert.True(( pm.IsBlockedByPersistentReservation source_Registered task ) = itrRes )
+            Assert.StrictEqual( itrRes, pm.IsBlockedByPersistentReservation source_Registered task )
         )
 
         prOutCdesForIsBlockedByPersistentReservation
@@ -3141,13 +3141,13 @@ type PRManager_Test1 () =
         }
         let pc = PrivateCaller( pm )
         let prInfo = ( pc.GetField( "m_Locker" ) :?> OptimisticLock<PRInfoRec> ).obj
-        Assert.True(( prInfo.m_Type = PR_TYPE.EXCLUSIVE_ACCESS_ALL_REGISTRANTS ))
-        Assert.True(( prInfo.m_Registrations.Count = 1 ))
+        Assert.StrictEqual( PR_TYPE.EXCLUSIVE_ACCESS_ALL_REGISTRANTS, prInfo.m_Type )
+        Assert.StrictEqual( 1, prInfo.m_Registrations.Count )
 
         cdesForIsBlockedByPersistentReservation
         |> Array.iter ( fun ( _, _, itrRes, _, _, itrCDB ) ->
             let task = PRManager_Test1.defaultTaskObj itrCDB pm
-            Assert.True(( pm.IsBlockedByPersistentReservation source_Registered task ) = itrRes )
+            Assert.StrictEqual( itrRes, pm.IsBlockedByPersistentReservation source_Registered task )
         )
 
         prOutCdesForIsBlockedByPersistentReservation
@@ -3185,21 +3185,21 @@ type PRManager_Test1 () =
         }
         let pc = PrivateCaller( pm )
         let prInfo = ( pc.GetField( "m_Locker" ) :?> OptimisticLock<PRInfoRec> ).obj
-        Assert.True(( prInfo.m_Type = PR_TYPE.WRITE_EXCLUSIVE_REGISTRANTS_ONLY ))
-        Assert.True(( prInfo.m_Registrations.Count = 2 ))
+        Assert.StrictEqual( PR_TYPE.WRITE_EXCLUSIVE_REGISTRANTS_ONLY, prInfo.m_Type )
+        Assert.StrictEqual( 2, prInfo.m_Registrations.Count )
 
         cdesForIsBlockedByPersistentReservation
         |> Array.iter ( fun ( _, _, itrRes, _, _, itrCDB ) ->
             let task = PRManager_Test1.defaultTaskObj itrCDB pm
             Assert.False( pm.IsBlockedByPersistentReservation source_Holder task )
-            Assert.True(( pm.IsBlockedByPersistentReservation source_Registered task ) = itrRes )
+            Assert.StrictEqual( itrRes, pm.IsBlockedByPersistentReservation source_Registered task )
         )
 
         prOutCdesForIsBlockedByPersistentReservation
         |> Array.iter ( fun ( itrRes, _, itrCDB ) ->
             let task = PRManager_Test1.defaultTaskObj itrCDB pm
             Assert.False( pm.IsBlockedByPersistentReservation source_Holder task )
-            Assert.True(( pm.IsBlockedByPersistentReservation source_Registered task ) = itrRes )
+            Assert.StrictEqual( itrRes, pm.IsBlockedByPersistentReservation source_Registered task )
         )
 
         k.NoticeTerminate()
@@ -3231,21 +3231,21 @@ type PRManager_Test1 () =
         }
         let pc = PrivateCaller( pm )
         let prInfo = ( pc.GetField( "m_Locker" ) :?> OptimisticLock<PRInfoRec> ).obj
-        Assert.True(( prInfo.m_Type = PR_TYPE.EXCLUSIVE_ACCESS_REGISTRANTS_ONLY ))
-        Assert.True(( prInfo.m_Registrations.Count = 2 ))
+        Assert.StrictEqual( PR_TYPE.EXCLUSIVE_ACCESS_REGISTRANTS_ONLY, prInfo.m_Type )
+        Assert.StrictEqual( 2, prInfo.m_Registrations.Count )
 
         cdesForIsBlockedByPersistentReservation
         |> Array.iter ( fun ( _, _, itrRes, _, _, itrCDB ) ->
             let task = PRManager_Test1.defaultTaskObj itrCDB pm
             Assert.False( pm.IsBlockedByPersistentReservation source_Holder task )
-            Assert.True(( pm.IsBlockedByPersistentReservation source_Registered task ) = itrRes )
+            Assert.StrictEqual( itrRes, pm.IsBlockedByPersistentReservation source_Registered task )
         )
 
         prOutCdesForIsBlockedByPersistentReservation
         |> Array.iter ( fun ( itrRes, _, itrCDB ) ->
             let task = PRManager_Test1.defaultTaskObj itrCDB pm
             Assert.False( pm.IsBlockedByPersistentReservation source_Holder task )
-            Assert.True(( pm.IsBlockedByPersistentReservation source_Registered task ) = itrRes )
+            Assert.StrictEqual( itrRes, pm.IsBlockedByPersistentReservation source_Registered task )
         )
 
         k.NoticeTerminate()
@@ -3272,19 +3272,19 @@ type PRManager_Test1 () =
         }
         let pc = PrivateCaller( pm )
         let prInfo = ( pc.GetField( "m_Locker" ) :?> OptimisticLock<PRInfoRec> ).obj
-        Assert.True(( prInfo.m_Type = PR_TYPE.WRITE_EXCLUSIVE_ALL_REGISTRANTS ))
-        Assert.True(( prInfo.m_Registrations.Count = 1 ))
+        Assert.StrictEqual( PR_TYPE.WRITE_EXCLUSIVE_ALL_REGISTRANTS, prInfo.m_Type )
+        Assert.StrictEqual( 1, prInfo.m_Registrations.Count )
 
         cdesForIsBlockedByPersistentReservation
         |> Array.iter ( fun ( _, _, _, itrRes, _, itrCDB ) ->
             let task = PRManager_Test1.defaultTaskObj itrCDB pm
-            Assert.True(( pm.IsBlockedByPersistentReservation source_NotRegistered task ) = itrRes )
+            Assert.StrictEqual( itrRes, pm.IsBlockedByPersistentReservation source_NotRegistered task )
         )
 
         prOutCdesForIsBlockedByPersistentReservation
         |> Array.iter ( fun ( _, itrRes, itrCDB ) ->
             let task = PRManager_Test1.defaultTaskObj itrCDB pm
-            Assert.True(( pm.IsBlockedByPersistentReservation source_NotRegistered task ) = itrRes )
+            Assert.StrictEqual( itrRes, pm.IsBlockedByPersistentReservation source_NotRegistered task )
         )
 
         k.NoticeTerminate()
@@ -3316,20 +3316,20 @@ type PRManager_Test1 () =
         }
         let pc = PrivateCaller( pm )
         let prInfo = ( pc.GetField( "m_Locker" ) :?> OptimisticLock<PRInfoRec> ).obj
-        Assert.True(( prInfo.m_Type = PR_TYPE.WRITE_EXCLUSIVE_REGISTRANTS_ONLY ))
-        Assert.True(( prInfo.m_Registrations.Count = 2 ))
+        Assert.StrictEqual( PR_TYPE.WRITE_EXCLUSIVE_REGISTRANTS_ONLY, prInfo.m_Type )
+        Assert.StrictEqual( 2, prInfo.m_Registrations.Count )
 
         cdesForIsBlockedByPersistentReservation
         |> Array.iter ( fun ( _, _, _, itrRes, _, itrCDB ) ->
             let task = PRManager_Test1.defaultTaskObj itrCDB pm
             Assert.False( pm.IsBlockedByPersistentReservation source_Holder task )
-            Assert.True(( pm.IsBlockedByPersistentReservation source_NotRegistered task ) = itrRes )
+            Assert.StrictEqual( itrRes, pm.IsBlockedByPersistentReservation source_NotRegistered task )
         )
 
         prOutCdesForIsBlockedByPersistentReservation
         |> Array.iter ( fun ( _, itrRes, itrCDB ) ->
             let task = PRManager_Test1.defaultTaskObj itrCDB pm
-            Assert.True(( pm.IsBlockedByPersistentReservation source_NotRegistered task ) = itrRes )
+            Assert.StrictEqual( itrRes, pm.IsBlockedByPersistentReservation source_NotRegistered task )
         )
 
         k.NoticeTerminate()
@@ -3356,19 +3356,19 @@ type PRManager_Test1 () =
         }
         let pc = PrivateCaller( pm )
         let prInfo = ( pc.GetField( "m_Locker" ) :?> OptimisticLock<PRInfoRec> ).obj
-        Assert.True(( prInfo.m_Type = PR_TYPE.EXCLUSIVE_ACCESS_ALL_REGISTRANTS ))
-        Assert.True(( prInfo.m_Registrations.Count = 1 ))
+        Assert.StrictEqual( PR_TYPE.EXCLUSIVE_ACCESS_ALL_REGISTRANTS, prInfo.m_Type )
+        Assert.StrictEqual( 1, prInfo.m_Registrations.Count )
 
         cdesForIsBlockedByPersistentReservation
         |> Array.iter ( fun ( _, _, _, _, itrRes, itrCDB ) ->
             let task = PRManager_Test1.defaultTaskObj itrCDB pm
-            Assert.True(( pm.IsBlockedByPersistentReservation source_NotRegistered task ) = itrRes )
+            Assert.StrictEqual( itrRes, pm.IsBlockedByPersistentReservation source_NotRegistered task )
         )
 
         prOutCdesForIsBlockedByPersistentReservation
         |> Array.iter ( fun ( _, itrRes, itrCDB ) ->
             let task = PRManager_Test1.defaultTaskObj itrCDB pm
-            Assert.True(( pm.IsBlockedByPersistentReservation source_NotRegistered task ) = itrRes )
+            Assert.StrictEqual( itrRes, pm.IsBlockedByPersistentReservation source_NotRegistered task )
         )
 
         k.NoticeTerminate()
@@ -3400,20 +3400,20 @@ type PRManager_Test1 () =
         }
         let pc = PrivateCaller( pm )
         let prInfo = ( pc.GetField( "m_Locker" ) :?> OptimisticLock<PRInfoRec> ).obj
-        Assert.True(( prInfo.m_Type = PR_TYPE.EXCLUSIVE_ACCESS_REGISTRANTS_ONLY ))
-        Assert.True(( prInfo.m_Registrations.Count = 2 ))
+        Assert.StrictEqual( PR_TYPE.EXCLUSIVE_ACCESS_REGISTRANTS_ONLY, prInfo.m_Type )
+        Assert.StrictEqual( 2, prInfo.m_Registrations.Count )
 
         cdesForIsBlockedByPersistentReservation
         |> Array.iter ( fun ( _, _, _, _, itrRes, itrCDB ) ->
             let task = PRManager_Test1.defaultTaskObj itrCDB pm
             Assert.False( pm.IsBlockedByPersistentReservation source_Holder task )
-            Assert.True(( pm.IsBlockedByPersistentReservation source_NotRegistered task ) = itrRes )
+            Assert.StrictEqual( itrRes, pm.IsBlockedByPersistentReservation source_NotRegistered task )
         )
 
         prOutCdesForIsBlockedByPersistentReservation
         |> Array.iter ( fun ( _, itrRes, itrCDB ) ->
             let task = PRManager_Test1.defaultTaskObj itrCDB pm
-            Assert.True(( pm.IsBlockedByPersistentReservation source_NotRegistered task ) = itrRes )
+            Assert.StrictEqual( itrRes, pm.IsBlockedByPersistentReservation source_NotRegistered task )
         )
 
         k.NoticeTerminate()
@@ -3621,7 +3621,7 @@ type PRManager_Test1 () =
             0x00uy; 0x00uy;                 // Obsolute
         |]
         let r1 = pm.Register PRManager_Test1.defaultSource ( itt_me.fromPrim 1u ) PR_TYPE.WRITE_EXCLUSIVE ( uint32 param.Length ) ( PooledBuffer.Rent param )
-        Assert.True(( r1 = ScsiCmdStatCd.GOOD ))
+        Assert.StrictEqual( ScsiCmdStatCd.GOOD, r1 )
 
         let v = pm.ReportCapabilities PRManager_Test1.defaultSource ( itt_me.fromPrim 0u ) 
         let ans = [|

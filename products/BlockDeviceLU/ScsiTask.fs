@@ -990,8 +990,8 @@ type ScsiTask
         assert( match m_CDB with | :? PreFetchCDB -> true | _ -> false )
         let cdb = m_CDB :?> PreFetchCDB
         let wMediaBlockCount = m_Media.BlockCount
-        let lba = blkcnt_me.toUInt64 cdb.LogicalBlockAddress
-        let prefetchLen = blkcnt_me.toUInt32 cdb.PrefetchLength |> uint64
+        let lba = cdb.LogicalBlockAddress
+        let prefetchLen = blkcnt_me.toBLKCNT64_T cdb.PrefetchLength
 
         if lba > wMediaBlockCount ||
             lba + prefetchLen > wMediaBlockCount || 
@@ -1476,7 +1476,7 @@ type ScsiTask
                     m_Source, true, SenseKeyCd.ILLEGAL_REQUEST, ASCCd.INVALID_FIELD_IN_CDB,
                     { CommandData = true; BPV = true; BitPointer = 7uy; FieldPointer = 1us }, errmsg )
 
-            if Functions.CheckAccessRange cdb.LogicalBlockAddress ( uint64 cdb.TransferLength * wBlkSize ) wMediaBlockCount wBlkSize |> not then
+            if Functions.CheckAccessRangeBlock cdb.LogicalBlockAddress ( blkcnt_me.toBLKCNT64_T cdb.TransferLength ) wMediaBlockCount |> not then
                 let errmsg = 
                     sprintf
                         "Out of media capacity. BlockSize=%d, TotalBlockCount=%d, LBA=%d, TransferLength=%d"
@@ -1585,8 +1585,8 @@ type ScsiTask
         assert( match m_CDB with | :? SynchronizeCacheCDB -> true | _ -> false )
         let cdb = m_CDB :?> SynchronizeCacheCDB
         let wMediaBlockCount = m_Media.BlockCount
-        let lba = blkcnt_me.toUInt64 cdb.LogicalBlockAddress
-        let numBlks = cdb.NumberOfBlocks |> blkcnt_me.toUInt32 |> uint64
+        let lba = cdb.LogicalBlockAddress
+        let numBlks = blkcnt_me.toBLKCNT64_T cdb.NumberOfBlocks
 
         if lba > wMediaBlockCount ||
             lba + numBlks > wMediaBlockCount || 
@@ -1661,7 +1661,7 @@ type ScsiTask
                 HLogger.ACAException( m_LogInfo, SenseKeyCd.DATA_PROTECT, ASCCd.WRITE_PROTECTED, errmsg )
                 raise <| SCSIACAException ( m_Source, true, SenseKeyCd.DATA_PROTECT, ASCCd.WRITE_PROTECTED, errmsg )
 
-            if Functions.CheckAccessRange cdb.LogicalBlockAddress ( uint64 cdb.TransferLength * wBlkSize ) wMediaBlockCount  wBlkSize |> not then
+            if Functions.CheckAccessRangeBlock cdb.LogicalBlockAddress ( blkcnt_me.toBLKCNT64_T cdb.TransferLength ) wMediaBlockCount |> not then
                 let errmsg = 
                     sprintf
                         "Out of media capacity. BlockSize=%d, TotalBlockCount=%d, LBA=%d, TransferLength=%d"

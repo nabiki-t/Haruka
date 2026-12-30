@@ -65,7 +65,7 @@ type MemBufferMedia_Test () =
 
         let mb = new MemBufferMedia( stat_stub, conf, k1, lun_me.fromPrim 1UL, 2048UL )
         Assert.StrictEqual( 2048UL, mb.BufferLineSize )
-        Assert.StrictEqual( 0UL, ( mb :> IMedia ).BlockCount )
+        Assert.StrictEqual( blkcnt_me.zero64, ( mb :> IMedia ).BlockCount )
 
     [<Fact>]
     member _.Constructor_002() =
@@ -78,7 +78,7 @@ type MemBufferMedia_Test () =
         }
         let k1 = new HKiller() :> IKiller
         let mb = new MemBufferMedia( stat_stub, conf, k1, lun_me.fromPrim 1UL, 2048UL )
-        Assert.StrictEqual( 0UL, ( mb :> IMedia ).BlockCount )
+        Assert.StrictEqual( blkcnt_me.zero64, ( mb :> IMedia ).BlockCount )
         let pr = new PrivateCaller( mb )
         let m_Buffer = pr.GetField( "m_Buffer" ) :?> byte[][]
         Assert.Empty m_Buffer
@@ -94,7 +94,7 @@ type MemBufferMedia_Test () =
         }
         let k1 = new HKiller() :> IKiller
         let mb = new MemBufferMedia( stat_stub, conf, k1, lun_me.fromPrim 1UL, 2048UL )
-        Assert.StrictEqual( 1UL, ( mb :> IMedia ).BlockCount )
+        Assert.StrictEqual( blkcnt_me.ofUInt64 1UL, ( mb :> IMedia ).BlockCount )
         let pr = new PrivateCaller( mb )
         let m_Buffer = pr.GetField( "m_Buffer" ) :?> byte[][]
         Assert.StrictEqual( 1, m_Buffer.Length )
@@ -110,7 +110,7 @@ type MemBufferMedia_Test () =
         }
         let k1 = new HKiller() :> IKiller
         let mb = new MemBufferMedia( stat_stub, conf, k1, lun_me.fromPrim 1UL, 2048UL )
-        Assert.StrictEqual( 4UL, ( mb :> IMedia ).BlockCount )
+        Assert.StrictEqual( blkcnt_me.ofUInt64 4UL, ( mb :> IMedia ).BlockCount )
         let pr = new PrivateCaller( mb )
         let m_Buffer = pr.GetField( "m_Buffer" ) :?> byte[][]
         Assert.StrictEqual( 1, m_Buffer.Length )
@@ -126,7 +126,7 @@ type MemBufferMedia_Test () =
         }
         let k1 = new HKiller() :> IKiller
         let mb = new MemBufferMedia( stat_stub, conf, k1, lun_me.fromPrim 1UL, 2048UL )
-        Assert.StrictEqual( 5UL, ( mb :> IMedia ).BlockCount )
+        Assert.StrictEqual( blkcnt_me.ofUInt64 5UL, ( mb :> IMedia ).BlockCount )
         let pr = new PrivateCaller( mb )
         let m_Buffer = pr.GetField( "m_Buffer" ) :?> byte[][]
         Assert.StrictEqual( 2, m_Buffer.Length )
@@ -142,7 +142,7 @@ type MemBufferMedia_Test () =
         }
         let k1 = new HKiller() :> IKiller
         let mb = new MemBufferMedia( stat_stub, conf, k1, lun_me.fromPrim 1UL, 2048UL )
-        Assert.StrictEqual( 4UL * ( uint64 Array.MaxLength ), ( mb :> IMedia ).BlockCount )
+        Assert.StrictEqual( 4UL * ( uint64 Array.MaxLength ) |> blkcnt_me.ofUInt64, ( mb :> IMedia ).BlockCount )
         let pr = new PrivateCaller( mb )
         let m_Buffer = pr.GetField( "m_Buffer" ) :?> byte[][]
         Assert.StrictEqual( Array.MaxLength, m_Buffer.Length )
@@ -158,7 +158,7 @@ type MemBufferMedia_Test () =
         }
         let k1 = new HKiller() :> IKiller
         let mb = new MemBufferMedia( stat_stub, conf, k1, lun_me.fromPrim 1UL, 2048UL )
-        Assert.StrictEqual( 4UL * ( uint64 Array.MaxLength ), ( mb :> IMedia ).BlockCount )
+        Assert.StrictEqual( 4UL * ( uint64 Array.MaxLength ) |> blkcnt_me.ofUInt64, ( mb :> IMedia ).BlockCount )
         let pr = new PrivateCaller( mb )
         let m_Buffer = pr.GetField( "m_Buffer" ) :?> byte[][]
         Assert.StrictEqual( Array.MaxLength, m_Buffer.Length )
