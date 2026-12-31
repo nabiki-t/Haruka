@@ -346,6 +346,334 @@ type VhdxFileMedia_Test () =
                 ( media :> IMedia ).Closing()
         } )
 
+    // Cases where access outside the bounds of a virtual disk image results in failure
+    [<Theory>]
+    [<InlineData( 131072UL, 1 )>]
+    [<InlineData( 131071UL, 2 )>]
+    [<InlineData( 0xFFFFFFFFFFFFFFFFUL, 1 )>]
+    member _.Read_OutOfRange_001 ( lba : uint64 ) ( sectorCount : int32 ) =
+        VhdxTestFunc.CreateDynamicVHDXFileAndTest ( fun fa -> task {
+            let config = VhdxFileMedia_Test.CreateConfig fa.FileName false
+            let status = CStatus_Stub() :> IStatus
+            let killer = HKiller() :> IKiller
+            let! media = VhdxFileMedia.CreateInstance status ( objidx_me.NewID() ) config killer lun_me.zero 1u
+            let imedia = media :> IMedia
+            try
+                let buffer = Array.zeroCreate<byte> ( sectorCount * 512 )
+                let! ex =
+                    Assert.ThrowsAsync<SCSIACAException>( fun _ -> task {
+                        let! _ = imedia.Read ( itt_me.fromPrim 0u ) defaultCommandSource ( blkcnt_me.ofUInt64 lba ) ( ArraySegment buffer )
+                        ()
+                    })
+                Assert.StartsWith( "Out of media capacity", ex.Message )
+            finally
+                imedia.Closing()
+        } )
+
+    // Cases involving other, unspecified errors
+    [<Fact>]
+    member _.Read_Fail_001 () =
+        VhdxTestFunc.CreateDynamicVHDXFileAndTest ( fun fa -> task {
+            // open
+            let config = VhdxFileMedia_Test.CreateConfig fa.FileName false
+            let status = CStatus_Stub() :> IStatus
+            let killer = HKiller() :> IKiller
+            let! media = VhdxFileMedia.CreateInstance status ( objidx_me.NewID() ) config killer lun_me.zero 1u
+            let imedia = media :> IMedia
+
+            try
+                // Alters the state of payload 0
+                let caller = PrivateCaller( media )
+                let structures = caller.GetField( "m_Structures" ) :?> VhdxStructures[]
+                structures.[0].BAT.Payloads.[0] <- {
+                    structures.[0].BAT.Payloads.[0] with
+                        State = BatEntryStatePB.PayloadFullyPresent;
+                        FileOffset = 0xFFFFFFFFFFFFFFFFUL;
+                }
+
+                // Read the first block of payload 0.
+                let buffer = Array.create 512 0xA5uy
+                let! ex =
+                    Assert.ThrowsAsync<SCSIACAException>( fun _ -> task {
+                        let! _ = imedia.Read ( itt_me.fromPrim 0u ) defaultCommandSource blkcnt_me.zero64 ( ArraySegment buffer )
+                        ()
+                    })
+                Assert.StartsWith( "Unexpected VHDX media exception", ex.Message )
+
+            finally
+                imedia.Closing()
+        } )
+
+    // A case where unflushed logs exist and the file has been opened in read-only mode.
+    [<Fact>]
+    member _.Read_Dynamic_001 () =
+        VhdxTestFunc.CreateDynamicVHDXFileAndTest ( fun fa -> task {
+            let rawfname = Path.GetTempFileName()
+            try
+                let! beforeStr = VhdxReader.ReadVhdx fa
+
+                // Set the state such that a region is allocated to payload 0.
+                beforeStr.BAT.Payloads.[0] <- {
+                    beforeStr.BAT.Payloads.[0] with
+                        State = BatEntryStatePB.PayloadFullyPresent;
+                        FileOffset = fa.FileSize;
+                }
+
+                // Log the allocation of regions
+                let batSector =
+                    ( beforeStr.BAT.BATRegionOffset + 8UL * beforeStr.BAT.Payloads.[0].BatEntryIndex ) / 4096UL
+                    |> sec4k_me.ofUInt64
+                let data = PooledBuffer.RentAndInit 4096
+                VhdxWriter.CreateBATEntryTableFrom4KSectorNumber beforeStr.BAT batSector data.Array
+                let updates = [| struct( batSector, data ) |]
+                let logGuid = Guid.NewGuid()
+                let logEntry = VhdxCorrupter.CreateLogEntry updates 0u 10UL logGuid fa.FileSize ( fa.FileSize + 0x100000UL )
+                do! VhdxCorrupter.WriteLogEntry fa beforeStr.ImmHeader 0u List.empty logEntry
+                data.Return()
+                logEntry.Return()
+
+                // update header
+                let varHeader = {
+                    beforeStr.LoadedVarHeader with
+                        LogGuid = logGuid;
+                        SequenceNumber = beforeStr.LoadedVarHeader.SequenceNumber + 1UL;
+                }
+                let! _ = VhdxCommons.UpdateHeader fa beforeStr.ImmHeader varHeader
+
+                // Open in read-only mode.
+                let config = VhdxFileMedia_Test.CreateConfig fa.FileName true
+                let status = CStatus_Stub() :> IStatus
+                let killer = HKiller() :> IKiller
+                let! media = VhdxFileMedia.CreateInstance status ( objidx_me.NewID() ) config killer lun_me.zero 1u
+                let imedia = media :> IMedia
+
+                try
+                    // Verify that unflushed logs exist.
+                    let! afterOpen = VhdxReader.ReadVhdx fa
+                    Assert.NotEmpty( afterOpen.Log )
+                    Assert.StrictEqual( fa.FileSize + 0x100000UL, afterOpen.LastFileSize_AtLoaded )
+                    Assert.StrictEqual( BatEntryStatePB.PayloadFullyPresent, afterOpen.BAT.Payloads.[0].State )
+
+                    // Read the logical block with a payload of 0.
+                    let buffer = Array.create 512 0xA5uy
+                    let! readCount = imedia.Read ( itt_me.fromPrim 0u ) defaultCommandSource ( blkcnt_me.ofUInt64 1UL ) ( ArraySegment buffer )
+                    Assert.StrictEqual( 512, readCount )
+                    Assert.All( buffer, fun itr -> Assert.StrictEqual( 0uy, itr ) )
+                finally
+                    imedia.Closing()
+            finally
+                GlbFunc.DeleteFile rawfname
+        } )
+
+    // Access to a region spanning two payload blocks.
+    [<Fact>]
+    member _.Read_Dynamic_002 () =
+        VhdxTestFunc.CreateDynamicVHDXFileAndTest ( fun fa -> task {
+            let rawfname = Path.GetTempFileName()
+            try
+                // Allocate an area to payload 0
+                let testData = Array.init 512 ( fun i -> byte ( i % 251 ) )
+                File.WriteAllBytes( rawfname, testData )
+                do! VhdxWriter.Write fa rawfname ( blkcnt_me.ofUInt64 2047UL )
+
+                // open
+                let config = VhdxFileMedia_Test.CreateConfig fa.FileName false
+                let status = CStatus_Stub() :> IStatus
+                let killer = HKiller() :> IKiller
+                let! media = VhdxFileMedia.CreateInstance status ( objidx_me.NewID() ) config killer lun_me.zero 1u
+                let imedia = media :> IMedia
+
+                try
+                    // Read the last block of payload 0 and the first block of payload 1.
+                    let buffer = Array.create 1024 0xA5uy
+                    let! readCount = imedia.Read ( itt_me.fromPrim 0u ) defaultCommandSource ( blkcnt_me.ofUInt64 2047UL ) ( ArraySegment buffer )
+                    Assert.StrictEqual( 1024, readCount )
+                    Assert.Equal( testData, buffer.[0..511] )
+                    Assert.All( ArraySegment( buffer, 512, 512 ), fun itr -> Assert.StrictEqual( 0uy, itr ) )
+                finally
+                    imedia.Closing()
+            finally
+                GlbFunc.DeleteFile rawfname
+        } )
+
+    static member m_Read_Dynamic_003_data : obj[][] = [|
+        [| BatEntryStatePB.PayloadUndefined |]
+        [| BatEntryStatePB.PayloadZero |]
+        [| BatEntryStatePB.PayloadUnapped |]
+    |]
+
+    // Test cases for accessing three types of unallocated payload blocks.
+    [<Theory>]
+    [<MemberData( "m_Read_Dynamic_003_data" )>]
+    member _.Read_Dynamic_003 ( payloadState : BatEntryStatePB ) =
+        VhdxTestFunc.CreateDynamicVHDXFileAndTest ( fun fa -> task {
+            // open
+            let config = VhdxFileMedia_Test.CreateConfig fa.FileName false
+            let status = CStatus_Stub() :> IStatus
+            let killer = HKiller() :> IKiller
+            let! media = VhdxFileMedia.CreateInstance status ( objidx_me.NewID() ) config killer lun_me.zero 1u
+            let imedia = media :> IMedia
+
+            try
+                // Alters the state of payload 1
+                let caller = PrivateCaller( media )
+                let structures = caller.GetField( "m_Structures" ) :?> VhdxStructures[]
+                structures.[0].BAT.Payloads.[1] <- { structures.[0].BAT.Payloads.[1] with State = payloadState }
+
+                // Read the first block of payload 1.
+                let buffer = Array.create 512 0xA5uy
+                let! readCount = imedia.Read ( itt_me.fromPrim 0u ) defaultCommandSource ( blkcnt_me.ofUInt64 2048UL ) ( ArraySegment buffer )
+                Assert.StrictEqual( 512, readCount )
+                Assert.All( buffer, fun itr -> Assert.StrictEqual( 0uy, itr ) )
+            finally
+                ( media :> IMedia ).Closing()
+        } )
+
+    // A test case that reads data into a specific region within an array.
+    [<Fact>]
+    member _.Read_Dynamic_004 () =
+        VhdxTestFunc.CreateDynamicVHDXFileAndTest ( fun fa -> task {
+            let rawfname = Path.GetTempFileName()
+            try
+                // Write test data to the first two blocks.
+                let testData = Array.init 1024 ( fun i -> byte ( i % 239 ) )
+                File.WriteAllBytes( rawfname, testData )
+                do! VhdxWriter.Write fa rawfname blkcnt_me.zero64
+
+                // open
+                let config = VhdxFileMedia_Test.CreateConfig fa.FileName false
+                let status = CStatus_Stub() :> IStatus
+                let killer = HKiller() :> IKiller
+                let! media = VhdxFileMedia.CreateInstance status ( objidx_me.NewID() ) config killer lun_me.zero 1u
+                let imedia = media :> IMedia
+                try
+                    // Read the first two blocks.
+                    let buffer = Array.create 1536 0xA5uy
+                    let segment = ArraySegment<byte>( buffer, 256, 1024 )
+                    let! readCount = imedia.Read ( itt_me.fromPrim 0u ) defaultCommandSource blkcnt_me.zero64 segment
+
+                    // Read only into the specified buffer segment; the areas before and after remain unchanged.
+                    Assert.StrictEqual( 1024, readCount )
+                    Assert.Equal( testData, buffer.[256..1279] )
+                    Assert.All( ArraySegment( buffer, 0, 256 ), fun itr -> Assert.StrictEqual( 0xA5uy, itr ) )
+                    Assert.All( ArraySegment( buffer, 1280, 256 ), fun itr -> Assert.StrictEqual( 0xA5uy, itr ) )
+
+                finally
+                    ( media :> IMedia ).Closing()
+            finally
+                GlbFunc.DeleteFile rawfname
+        } )
+
+    // Read from a differencing VHDX file.
+    // The case where a child payload block is `PayloadPartiallyPresent`
+    [<Fact>]
+    member _.Read_Differencing_001 () =
+        task {
+            let parentName = Path.GetTempFileName()
+            let childName = Path.GetTempFileName()
+            let parentRawName = Path.GetTempFileName()
+            let child0RawName = Path.GetTempFileName()
+            let child2048RawName = Path.GetTempFileName()
+            let parentFA = FileAccessor( parentName, 1u, false )
+            let childFA = FileAccessor( childName, 1u, false )
+            try
+                // Fill parent payload block 0
+                do! VhdxCreator.Create None parentFA 0x100000u 0x100000u false 0x4000000UL Blocksize.BS_512
+                let parentData = Array.init 0x100000 ( fun _ -> Random.Shared.Next() |> byte )
+                File.WriteAllBytes( parentRawName, parentData )
+                do! VhdxWriter.Write parentFA parentRawName blkcnt_me.zero64
+
+                // Create a child VHDX file.
+                // Write data to LBA 0 and LBA 2048.
+                do! VhdxCreator.Create ( Some parentFA ) childFA 0x100000u 0x100000u false 0x4000000UL Blocksize.BS_512
+                let child0Data = Array.init 512 ( fun _ -> Random.Shared.Next() |> byte )
+                let child2048Data = Array.init 512 ( fun _ -> Random.Shared.Next() |> byte )
+                File.WriteAllBytes( child0RawName, child0Data )
+                File.WriteAllBytes( child2048RawName, child2048Data )
+                do! VhdxWriter.Write childFA child0RawName blkcnt_me.zero64
+                do! VhdxWriter.Write childFA child2048RawName ( blkcnt_me.ofUInt64 2048UL )
+
+                // Open
+                let config = VhdxFileMedia_Test.CreateConfig childFA.FileName false
+                let status = CStatus_Stub() :> IStatus
+                let killer = HKiller() :> IKiller
+                let! media = VhdxFileMedia.CreateInstance status ( objidx_me.NewID() ) config killer lun_me.zero 1u
+                let imedia = media :> IMedia
+                try
+                    // Read LBA 0 and 1
+                    let data0 = Array.zeroCreate<byte> 1024
+                    let! readCount0 = imedia.Read ( itt_me.fromPrim 0u ) defaultCommandSource ( blkcnt_me.ofUInt64 0UL ) ( ArraySegment data0 )
+                    Assert.StrictEqual( 1024, readCount0 )
+                    Assert.Equal( child0Data, data0.[ 0 .. 511 ] )
+                    Assert.Equal( parentData.[ 512 .. 1023 ], data0.[ 512 .. 1023 ] )
+
+                    // Read LBA 2048 and 2049
+                    let data2048 = Array.zeroCreate<byte> 1024
+                    let! readCount2048 = imedia.Read ( itt_me.fromPrim 0u ) defaultCommandSource ( blkcnt_me.ofUInt64 2048UL ) ( ArraySegment data2048 )
+                    Assert.StrictEqual( 1024, readCount2048 )
+                    Assert.Equal( child2048Data, data2048.[ 0 .. 511 ] )
+                    Assert.All( ArraySegment( data2048, 512, 512 ), fun itr -> Assert.StrictEqual( 0uy, itr ) )
+
+                finally
+                    imedia.Closing()
+            finally
+                parentFA.Close()
+                childFA.Close()
+                GlbFunc.DeleteFile parentRawName
+                GlbFunc.DeleteFile child0RawName
+                GlbFunc.DeleteFile child2048RawName
+                GlbFunc.DeleteFile parentName
+                GlbFunc.DeleteFile childName
+        }
+
+    // Read from a differencing VHDX file.
+    // The case where a child payload block is `PayloadNotPresent`
+    [<Fact>]
+    member _.Read_Differencing_002 () =
+        task {
+            let parentName = Path.GetTempFileName()
+            let childName = Path.GetTempFileName()
+            let parentRawName = Path.GetTempFileName()
+            let parentFA = FileAccessor( parentName, 1u, false )
+            let childFA = FileAccessor( childName, 1u, false )
+            try
+                // Fill parent payload block 0
+                do! VhdxCreator.Create None parentFA 0x100000u 0x100000u false 0x4000000UL Blocksize.BS_512
+                let parentData = Array.init 0x100000 ( fun _ -> Random.Shared.Next() |> byte )
+                File.WriteAllBytes( parentRawName, parentData )
+                do! VhdxWriter.Write parentFA parentRawName blkcnt_me.zero64
+
+                // Create child VHDX file.
+                do! VhdxCreator.Create ( Some parentFA ) childFA 0x100000u 0x100000u false 0x4000000UL Blocksize.BS_512
+
+                // open
+                let config = VhdxFileMedia_Test.CreateConfig childFA.FileName false
+                let status = CStatus_Stub() :> IStatus
+                let killer = HKiller() :> IKiller
+                let! media = VhdxFileMedia.CreateInstance status ( objidx_me.NewID() ) config killer lun_me.zero 1u
+                let imedia = media :> IMedia
+                try
+                    // Read LBA 0
+                    let data0 = Array.zeroCreate<byte> 512
+                    let! readCount0 = imedia.Read ( itt_me.fromPrim 0u ) defaultCommandSource ( blkcnt_me.ofUInt64 0UL ) ( ArraySegment data0 )
+                    Assert.StrictEqual( 512, readCount0 )
+                    Assert.Equal( parentData.[ 0 .. 511 ], data0 )
+
+                    // Read LBA 2048
+                    let data2048 = Array.zeroCreate<byte> 512
+                    let! readCount2048 = imedia.Read ( itt_me.fromPrim 0u ) defaultCommandSource ( blkcnt_me.ofUInt64 2048UL ) ( ArraySegment data2048 )
+                    Assert.StrictEqual( 512, readCount2048 )
+                    Assert.All( data2048, fun itr -> Assert.StrictEqual( 0uy, itr ) )
+                finally
+                    imedia.Closing()
+            finally
+                parentFA.Close()
+                childFA.Close()
+                GlbFunc.DeleteFile parentRawName
+                GlbFunc.DeleteFile parentName
+                GlbFunc.DeleteFile childName
+        }
+
     [<Fact>]
     member _.Format_001 () =
         VhdxTestFunc.CreateDynamicVHDXFileAndTest ( fun fa -> task {

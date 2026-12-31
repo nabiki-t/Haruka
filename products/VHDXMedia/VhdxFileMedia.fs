@@ -263,6 +263,11 @@ type VhdxFileMedia
                             let dstOffset = buffer.Offset + int ( sectorsRead * blockSize_u64 )
                             do! curFA.ReadWithPseudoLimit fileSize posInFile ( ArraySegment( buffer.Array, dstOffset, int bytesToRead ) )
 
+                        | PayloadNotPresent when ( not curStr.VDI.HasParent ) ->
+                            // Entire payload block range can be zero-filled
+                            let bytesToZero = takeSectors * blockSize_u64
+                            Array.Clear( buffer.Array, buffer.Offset + int ( sectorsRead * blockSize_u64 ), int bytesToZero )
+
                         | PayloadNotPresent
                         | PayloadPartiallyPresent ->
                             // Must resolve per logical block (may involve parent files)
@@ -290,15 +295,6 @@ type VhdxFileMedia
                     return buffer.Count
 
                 with
-                | :? VhdxMediaException as x ->
-                    do! m_Lock.Release()
-                    // Set the ACA state.
-                    let errmsg =
-                        sprintf "Unexpected VHDX media exception. Filename=%s, Message=%s"
-                                ( x.FileName |> Option.defaultValue "" ) x.Message
-                    HLogger.ACAException( loginfo, SenseKeyCd.MEDIUM_ERROR, ASCCd.UNRECOVERED_READ_ERROR, errmsg )
-                    return raise <| SCSIACAException ( source, true, SenseKeyCd.MEDIUM_ERROR, ASCCd.UNRECOVERED_READ_ERROR, errmsg )
-
                 | :? SCSIACAException ->
                     do! m_Lock.Release()
                     // The log message has already been output.
@@ -306,8 +302,12 @@ type VhdxFileMedia
 
                 | _ as x ->
                     do! m_Lock.Release()
-                    HLogger.Trace( LogID.E_UNEXPECTED_ERROR, fun g -> g.Gen2( loginfo, x.GetType().ToString(), x.Message ) )
-                    return reraise()
+                    // Set the ACA state.
+                    let errmsg =
+                        sprintf "Unexpected VHDX media exception. Filename=%s, Exception=%O, Message=%s"
+                                m_Config.FileName ( x.GetType() ) x.Message
+                    HLogger.ACAException( loginfo, SenseKeyCd.MEDIUM_ERROR, ASCCd.UNRECOVERED_READ_ERROR, errmsg )
+                    return raise <| SCSIACAException ( source, true, SenseKeyCd.MEDIUM_ERROR, ASCCd.UNRECOVERED_READ_ERROR, errmsg )
             }
 
         // ------------------------------------------------------------------------
@@ -392,24 +392,18 @@ type VhdxFileMedia
                     return data.Count
 
                 with
-                | :? VhdxMediaException as x ->
-                    do! m_Lock.Release()
-                    // Set the ACA state.
-                    let errmsg =
-                        sprintf "Unexpected VHDX media exception. Filename=%s, Message=%s"
-                                ( x.FileName |> Option.defaultValue "" ) x.Message
-                    HLogger.ACAException( loginfo, SenseKeyCd.MEDIUM_ERROR, ASCCd.WRITE_ERROR, errmsg )
-                    return raise <| SCSIACAException ( source, true, SenseKeyCd.MEDIUM_ERROR, ASCCd.WRITE_ERROR, errmsg )
-
                 | :? SCSIACAException ->
                     do! m_Lock.Release()
                     // The log message has already been output.
                     return reraise()
 
                 | _ as x ->
-                    do! m_Lock.Release()
-                    HLogger.Trace( LogID.E_UNEXPECTED_ERROR, fun g -> g.Gen2( loginfo, x.GetType().ToString(), x.Message ) )
-                    return reraise()
+                    // Set the ACA state.
+                    let errmsg =
+                        sprintf "Unexpected VHDX media exception. Filename=%s, Exception=%O, Message=%s"
+                                m_Config.FileName ( x.GetType() ) x.Message
+                    HLogger.ACAException( loginfo, SenseKeyCd.MEDIUM_ERROR, ASCCd.UNRECOVERED_READ_ERROR, errmsg )
+                    return raise <| SCSIACAException ( source, true, SenseKeyCd.MEDIUM_ERROR, ASCCd.UNRECOVERED_READ_ERROR, errmsg )
             }
 
         // ------------------------------------------------------------------------
