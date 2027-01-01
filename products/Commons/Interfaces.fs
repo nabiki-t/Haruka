@@ -513,6 +513,7 @@ type IMedia =
     /// <param name="buffer">
     ///   Array segment that specify a part of the buffer.
     ///   Read data will be written into specified range of the bytes array.
+    ///   The data length to be read is not required to be a multiple of the block length.
     /// </param>
     /// <returns>
     ///   Number of bytes that has been read. If the read is successful, buffer.Count is returned.
@@ -548,16 +549,18 @@ type IMedia =
     /// <param name="offset">
     ///   Indicates the write start position within the block indicated by the argLBA. 
     ///   In short, it is the remainder when the write start position is divided by the block size.
+    ///   However, it is not required that the value of `offset` be within the range of the block length.
     /// </param>
     /// <param name="data">
     ///   Bytes sequence to write.
+    ///   The data length to be written is not required to be a multiple of the block length.
     /// </param>
     /// <returns>
     ///   Number of bytes that has been written. If the write is successful, buffer.Count is returned.
     /// </returns>
     /// <remarks>
     ///   The bytes sequense to written is data.Array.[ data.Offset ] to data.Array.[ data.Offset + data.Count - 1 ].
-    ///   Above data have to be written to argLBA * (Block Size) in the media. 
+    ///   Above data have to be written to argLBA * (Block Size) + offset in the media.
     ///   <code>
     ///                      |-... buffer.Offset ....-|-=========== buffer.Count ===========-| .................... (A)
     ///     In memory buffer |-=====================================================================-|

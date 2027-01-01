@@ -350,10 +350,14 @@ type VhdxFileMedia
                     let writeStartBlockPos = writeStartBytePos / blockSize_u64 |> blkcnt_me.ofUInt64
                     let writeEndBytePos = writeStartBytePos + writeBytesLength_u64
                     let writeEndBlockPos = Functions.CeilDiv writeEndBytePos blockSize_u64 |> blkcnt_me.ofUInt64
-                    let writeBlockLength = writeEndBlockPos - writeStartBlockPos
+                    let writeBlockLength =
+                        if writeBytesLength_u64 = 0UL then
+                            blkcnt_me.zero64
+                        else
+                            writeEndBlockPos - writeStartBlockPos
 
                     // Check specified range is in media file.
-                    if VhdxFileMedia.CheckWriteRange m_VirtualDiskSize blockSize_u64 argLBA offset writeBytesLength_u64 then
+                    if VhdxFileMedia.CheckWriteRange m_VirtualDiskSize blockSize_u64 argLBA offset writeBytesLength_u64 |> not then
                         let errmsg = 
                             sprintf
                                 "Out of media capacity. BlockSize=%d, VirtualDiskSize=%d, RequestedLBA=%d, RequestedOffset=%d, RequestedBytesCount=%d"
@@ -398,6 +402,7 @@ type VhdxFileMedia
                     return reraise()
 
                 | _ as x ->
+                    do! m_Lock.Release()
                     // Set the ACA state.
                     let errmsg =
                         sprintf "Unexpected VHDX media exception. Filename=%s, Exception=%O, Message=%s"
@@ -617,10 +622,18 @@ type VhdxFileMedia
     ///  Returns true if the area to be updated is within the media length limit.
     /// </returns>
     static member private CheckWriteRange ( mediaSize : uint64 ) ( blockSize : uint64 ) ( lba : BLKCNT64_T ) ( offset : uint64 ) ( len : uint64 ) : bool =
-        let posa = uint64 lba * blockSize
-        let posb = posa + offset
-        let posc = posb + len
-        ( posb <= mediaSize && posa < posb && offset < posb && posc <= mediaSize && posb < posc && len < posc )
+        if blockSize = 0UL || uint64 lba > UInt64.MaxValue / blockSize then
+            false
+        else
+            let posa = uint64 lba * blockSize
+            if posa > UInt64.MaxValue - offset then
+                false
+            else
+                let posb = posa + offset
+                if posb > mediaSize || len > UInt64.MaxValue - posb then
+                    false
+                else
+                    posb + len <= mediaSize
 
     /// <summary>
     ///  Write data to the media. It is assumed that all necessary areas have already been allocated.
@@ -644,7 +657,7 @@ type VhdxFileMedia
             let writeBytesLength_u64 = uint64 data.Count
 
             // Write only the requested bytes. No payload-block-sized buffer is needed.
-            let ps = PseudoSeqCond<uint64>( 0UL, (<) writeBytesLength_u64 )
+            let ps = PseudoSeqCond<uint64>( 0UL, ( fun v -> v < writeBytesLength_u64 ) )
             for bytesWritten in ps do
                 let currentByte = pos + bytesWritten
                 let struct( currentLBA, offsetInSector ) = Math.DivRem( currentByte, blockSize )
@@ -720,7 +733,7 @@ type VhdxFileMedia
                     loop ( wpos + pbBlkCnt - ( secidb |> uint64 |> blkcnt_me.ofUInt64 ) )
                 | PayloadPartiallyPresent ->
                     // must be check sector bitmap
-                    let struct( sbIdx, bytePos, bitPos ) = VhdxCommons.LBAtoSectorBitmapIndex lba structures
+                    let struct( sbIdx, bytePos, bitPos ) = VhdxCommons.LBAtoSectorBitmapIndex wpos structures
                     let sbEntry = structures.BAT.SectorBitmap.[ int32 sbIdx ]
                     let sb = sbEntry.Bitmap
                     let bitValue = ( sb.[ int32 bytePos ] >>> ( int32 bitPos ) ) &&& 1uy
